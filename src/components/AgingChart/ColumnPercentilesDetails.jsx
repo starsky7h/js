@@ -1,6 +1,6 @@
 import React from 'react';
 
-function ColumnPercentilesDetails({ columnPercentiles }) {
+function ColumnPercentilesDetails({ columnPercentiles, displayedTasks, columns, jiraDomain, dateFormat }) {
   const msInDay = 86400000;
   return (
     <div>

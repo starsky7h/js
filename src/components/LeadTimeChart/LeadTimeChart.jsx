@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useJiraDataContext } from '../../contexts/JiraDataContext';
 import { useChartDataContext } from '../../contexts/ChartDataContext';
+import { useGlobalSettings } from '../../contexts/GlobalSettingsContext';
 import Histogram from './Histogram';
 import Filters from '../Filters/Filters';
 import ReportTable from './ReportTable';
@@ -11,7 +12,8 @@ function LeadTimeChart() {
   const [showTable, setShowTable] = useState(false);
 
   const { cfdData, jiraBaseUrl } = useJiraDataContext();
-  const { histogramData } = useChartDataContext();
+  const { histogramData, displayedTasks } = useChartDataContext();
+  const { dateFormat } = useGlobalSettings();
 
   const handleTableChange = (event) => {
     setShowTable(event.target.checked);
@@ -38,7 +40,15 @@ function LeadTimeChart() {
         <input id="showTable" type="checkbox" checked={showTable} onChange={handleTableChange} />
         Show report as table
       </label>
-      {showTable && <ReportTable histogramData={histogramData} jiraBaseUrl={jiraBaseUrl} />}
+      {showTable && (
+        <ReportTable
+          histogramData={histogramData}
+          jiraBaseUrl={jiraBaseUrl}
+          displayedTasks={displayedTasks}
+          cfdData={cfdData}
+          dateFormat={dateFormat}
+        />
+      )}
     </div>
   );
 }

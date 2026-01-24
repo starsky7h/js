@@ -34,6 +34,7 @@ AnnotationsModule(Highcharts);
 function AgingChart() {
   const chartRef = useRef(null);
   const {
+    dateFormat,
     timeframeFrom,
     timeframeTo,
     selectedColumns,
@@ -292,7 +293,9 @@ function AgingChart() {
               </li>
             ))}
           </ul>
-          <ColumnPercentilesDetails columnPercentiles={columnPercentiles} />
+          <ColumnPercentilesDetails
+            columnPercentiles={columnPercentiles}
+          />
         </>
       )}
     </>

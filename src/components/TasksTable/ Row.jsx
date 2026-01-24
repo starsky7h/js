@@ -5,6 +5,7 @@ import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp';
 import { useJiraDataContext } from '../../contexts/JiraDataContext';
 import { durationToReadableFormat } from '../../utils/utils';
+import TaskDetailsDialog from '../TaskDetailsDialog/TaskDetailsDialog';
 
 function TaskTimeline({ task, columnNames }) {
   // Создаем отображение названий колонок в их индексы
@@ -137,9 +138,21 @@ function Row({ taskKey, task, cfdData, selectedColumns, index, dateFormat }) {
           </IconButton>
         </TableCell>
         <TableCell component="th" scope="row">
-          <a href={`${jiraDomain}/browse/${taskKey}`} target="_blank" rel="noopener noreferrer">
-            {taskKey}
-          </a>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+            <a href={`${jiraDomain}/browse/${taskKey}`} target="_blank" rel="noopener noreferrer">
+              {taskKey}
+            </a>
+            <TaskDetailsDialog
+              taskKey={taskKey}
+              task={task}
+              columns={cfdData.columns}
+              jiraDomain={jiraDomain}
+              durationToReadableFormat={durationToReadableFormat}
+              dateFormat={dateFormat}
+              triggerTooltip="Show task details"
+              triggerIcon="info"
+            />
+          </Box>
         </TableCell>
         <TableCell align="right">{durationToReadableFormat(task.leadTime, dateFormat)}</TableCell>
         {cfdData.columns.map((column) => {

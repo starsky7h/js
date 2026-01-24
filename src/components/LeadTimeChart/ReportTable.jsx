@@ -1,6 +1,8 @@
 import React from 'react';
+import TaskDetailsDialog from '../TaskDetailsDialog/TaskDetailsDialog';
+import { durationToReadableFormat } from '../../utils/utils';
 
-function ReportTable({ histogramData, jiraBaseUrl }) {
+function ReportTable({ histogramData, jiraBaseUrl, displayedTasks, cfdData, dateFormat }) {
   const jiraDomain = new URL(jiraBaseUrl).origin;
 
   // Сортировка данных по убыванию лидтайма
@@ -24,13 +26,17 @@ function ReportTable({ histogramData, jiraBaseUrl }) {
               {item.tasks.map((task, taskIndex) => (
                 <React.Fragment key={task}>
                   {taskIndex > 0 ? ', ' : ''}
-                  <a
-                    href={`${jiraDomain}/browse/${task}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {task}
-                  </a>
+                  <TaskDetailsDialog
+                    taskKey={task}
+                    task={displayedTasks?.[task]}
+                    columns={cfdData?.columns}
+                    jiraDomain={jiraDomain}
+                    durationToReadableFormat={durationToReadableFormat}
+                    dateFormat={dateFormat}
+                    triggerTooltip={task}
+                    triggerIcon="visibility"
+                    triggerAsLink
+                  />
                 </React.Fragment>
               ))}
             </td>
