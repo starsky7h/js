@@ -124,7 +124,7 @@ function ThroughputChart() {
         <ThroughputReportTable
           data={data}
           jiraBaseUrl={jiraBaseUrl}
-          displayedTasks={displayedTasks}
+          displayedTasks={tasks}
           columns={cfdData?.columns}
           dateFormat={dateFormat}
         />
