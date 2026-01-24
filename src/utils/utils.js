@@ -73,6 +73,167 @@ function didTaskReturnAfterCompletion(task, allColumnsCount, completionColumnInd
   return false;
 }
 
+export function calculateThroughputData(tasks, columns, timeframeFrom, timeframeTo, resolution, completionColumns) {
+  const fromMs = parseDateToMs(timeframeFrom);
+  const toMs = parseDateToMs(timeframeTo) + 86399999;
+
+  const completionColumnIndices = (completionColumns || [])
+    .map((columnName) => getColumnIndexByName(columns, columnName))
+    .filter((idx) => idx >= 0);
+
+  if (!completionColumnIndices.length) {
+    return [];
+  }
+
+  const completionColumnIndexSet = new Set(completionColumnIndices);
+
+  const dayMs = 86400000;
+  const weekMs = 7 * dayMs;
+  const epochMondayMs = Date.UTC(1970, 0, 5);
+
+  const startOfDayMs = (ms) => {
+    const d = new Date(ms);
+    return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  };
+
+  const startOfWeekMs = (ms) => {
+    const d = new Date(ms);
+    const day = d.getUTCDay();
+    const diff = (day + 6) % 7;
+    const dayStart = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+    return dayStart - diff * dayMs;
+  };
+
+  const startOfMonthMs = (ms) => {
+    const d = new Date(ms);
+    return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
+  };
+
+  const formatDay = (ms) => new Date(ms).toISOString().slice(0, 10);
+  const formatMonth = (ms) => {
+    const d = new Date(ms);
+    const y = d.getUTCFullYear();
+    const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+    return `${y}-${m}`;
+  };
+
+  const getBucketStartMs = (completionMs) => {
+    switch (resolution) {
+      case 'month':
+        return startOfMonthMs(completionMs);
+      case 'two-weeks': {
+        const weekStart = startOfWeekMs(completionMs);
+        const periodIndex = Math.floor((weekStart - epochMondayMs) / (2 * weekMs));
+        return epochMondayMs + periodIndex * 2 * weekMs;
+      }
+      case 'week':
+        return startOfWeekMs(completionMs);
+      case 'day':
+      default:
+        return startOfDayMs(completionMs);
+    }
+  };
+
+  const bucketToLabel = (bucketStartMs) => {
+    switch (resolution) {
+      case 'month':
+        return formatMonth(bucketStartMs);
+      case 'week':
+      case 'two-weeks':
+      case 'day':
+      default:
+        return formatDay(bucketStartMs);
+    }
+  };
+
+  const countsByBucketStartMs = new Map();
+  const taskKeysByBucketStartMs = new Map();
+
+  Object.entries(tasks || {}).forEach(([taskKey, taskDetails]) => {
+    const completionTimestamp = getLatestCompletionStartInRange(
+      taskDetails,
+      completionColumnIndices,
+      fromMs,
+      toMs
+    );
+
+    if (completionTimestamp === null) {
+      return;
+    }
+
+    if (
+      didTaskReturnAfterCompletion(
+        taskDetails,
+        columns.length,
+        completionColumnIndexSet,
+        completionTimestamp
+      )
+    ) {
+      return;
+    }
+
+    const bucketStartMs = getBucketStartMs(completionTimestamp);
+    countsByBucketStartMs.set(bucketStartMs, (countsByBucketStartMs.get(bucketStartMs) || 0) + 1);
+
+    if (!taskKeysByBucketStartMs.has(bucketStartMs)) {
+      taskKeysByBucketStartMs.set(bucketStartMs, []);
+    }
+    taskKeysByBucketStartMs.get(bucketStartMs).push(taskKey);
+  });
+
+  const addMonthsUtc = (ms, monthsToAdd) => {
+    const d = new Date(ms);
+    return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + monthsToAdd, 1);
+  };
+
+  const rangeStartBucketMs = getBucketStartMs(fromMs);
+  const bucketMsList = [];
+  let cursor = rangeStartBucketMs;
+  while (cursor <= toMs) {
+    bucketMsList.push(cursor);
+    switch (resolution) {
+      case 'month':
+        cursor = addMonthsUtc(cursor, 1);
+        break;
+      case 'two-weeks':
+        cursor += 2 * weekMs;
+        break;
+      case 'week':
+        cursor += weekMs;
+        break;
+      case 'day':
+      default:
+        cursor += dayMs;
+        break;
+    }
+  }
+
+  let cumulative = 0;
+  const data = bucketMsList.map((bucketStartMs, index) => {
+    const count = countsByBucketStartMs.get(bucketStartMs) || 0;
+    const bucketTasks = taskKeysByBucketStartMs.get(bucketStartMs) || [];
+    cumulative += count;
+    const accumulatedAverage = cumulative / (index + 1);
+
+    return {
+      dateMs: bucketStartMs,
+      period: bucketToLabel(bucketStartMs),
+      count,
+      tasks: bucketTasks,
+      accumulatedAverage: Number.isFinite(accumulatedAverage) ? Number(accumulatedAverage.toFixed(2)) : 0,
+    };
+  });
+
+  const totalThroughput = cumulative;
+  const averageThroughput = data.length ? Number((totalThroughput / data.length).toFixed(2)) : 0;
+
+  return {
+    data,
+    totalThroughput,
+    averageThroughput,
+  };
+}
+
 // Получение имени колонки по индексу
 export function getColumnNameByIndex(columnIndex, activeColumns) {
   const column = activeColumns.find((c) => c.index === columnIndex);
