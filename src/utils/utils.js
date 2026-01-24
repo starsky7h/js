@@ -161,16 +161,16 @@ export function calculateThroughputData(tasks, columns, timeframeFrom, timeframe
       return;
     }
 
-    if (
-      didTaskReturnAfterCompletion(
-        taskDetails,
-        columns.length,
-        completionColumnIndexSet,
-        completionTimestamp
-      )
-    ) {
-      return;
-    }
+    // if (
+    //   didTaskReturnAfterCompletion(
+    //     taskDetails,
+    //     columns.length,
+    //     completionColumnIndexSet,
+    //     completionTimestamp
+    //   )
+    // ) {
+    //   return;
+    // }
 
     const bucketStartMs = getBucketStartMs(completionTimestamp);
     countsByBucketStartMs.set(bucketStartMs, (countsByBucketStartMs.get(bucketStartMs) || 0) + 1);
