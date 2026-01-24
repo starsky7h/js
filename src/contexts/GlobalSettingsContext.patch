@@ -1,0 +1,19 @@
+// Этот файл нужно применить к GlobalSettingsContext.jsx
+// Добавить filteringMode в initialSettings:
+// filteringMode: 'completed',
+
+// Добавить state переменную:
+// const [filteringMode, setFilteringMode] = useState(initialSettings.filteringMode);
+
+// Добавить в loadSettings:
+// setFilteringMode(savedSettings.filteringMode || initialSettings.filteringMode);
+
+// Добавить в saveSettings settingsToSave:
+// filteringMode,
+
+// Добавить в useEffect зависимости:
+// filteringMode,
+
+// Добавить в contextValue:
+// filteringMode,
+// setFilteringMode,

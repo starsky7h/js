@@ -1,0 +1,18 @@
+{
+  "extends": [
+    "react-app",
+    "react-app/jest"
+  ],
+  "rules": {
+    "react/function-component-definition": "off",
+    "consistent-return": "off",
+    "no-array-index-key": "off",
+    "no-shadow": "off",
+    "no-plusplus": "off",
+    "no-restricted-syntax": "off",
+    "no-use-before-define": "off",
+    "no-param-reassign": "off",
+    "no-unescaped-entities": "off",
+    "no-this-in-sfc": "off"
+  }
+}
