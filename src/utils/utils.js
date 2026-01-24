@@ -526,7 +526,7 @@ export function prepareFilteredTasks(
               return false;
             }
 
-            const completionTimestamp = getLatestCompletionStartInRange(
+            const completionTimestamp = getFirstCompletionStartInRange(
               taskDetails,
               completionColumnIndices,
               fromMs,
