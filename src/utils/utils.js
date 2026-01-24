@@ -38,22 +38,22 @@ function didTaskIntersectSelectedColumnsInRange(task, selectedColumnIndices, fro
   });
 }
 
-function getLatestCompletionStartInRange(task, completionColumnIndices, fromMs, toMs) {
-  let latest = null;
+function getFirstCompletionStartInRange(task, completionColumnIndices, fromMs, toMs) {
+  let first = null;
 
   completionColumnIndices.forEach((columnIndex) => {
     const startTimes = task.starts[columnIndex] || [];
     startTimes.forEach((ts) => {
       const timestamp = Number(ts);
       if (isTimestampInRange(timestamp, fromMs, toMs)) {
-        if (latest === null || timestamp > latest) {
-          latest = timestamp;
+        if (first === null || timestamp < first) {
+          first = timestamp;
         }
       }
     });
   });
 
-  return latest;
+  return first;
 }
 
 function didTaskReturnAfterCompletion(task, allColumnsCount, completionColumnIndexSet, completionTimestamp) {
@@ -150,7 +150,7 @@ export function calculateThroughputData(tasks, columns, timeframeFrom, timeframe
   const taskKeysByBucketStartMs = new Map();
 
   Object.entries(tasks || {}).forEach(([taskKey, taskDetails]) => {
-    const completionTimestamp = getLatestCompletionStartInRange(
+    const completionTimestamp = getFirstCompletionStartInRange(
       taskDetails,
       completionColumnIndices,
       fromMs,
