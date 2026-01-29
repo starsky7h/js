@@ -5,6 +5,7 @@
  * - Отображает список задач с cycle time
  * - Колонки: Задача, Время цикла (дни), Дата завершения
  * - Сортировка по убыванию cycle time
+ * - В режиме completion берет дату из completion columns
  */
 
 import React from 'react';
@@ -17,14 +18,38 @@ import {
   TableContainer,
   Paper,
 } from '@mui/material';
-import { convertTimeToResolution } from '../../utils/utils';
+import { convertTimeToResolution, getColumnIndexByName } from '../../utils/utils';
 
-function ControlChartTable({ tasks, cfdData }) {
+function ControlChartTable({ tasks, cfdData, completionColumns, filteringMode }) {
   // Сортируем задачи по cycle time в порядке убывания
   const sortedTasks = Object.entries(tasks).sort(([, a], [, b]) => b.leadTime - a.leadTime);
 
-  // Получаем дату завершения из последней колонки, где была задача
+  // Получаем дату завершения в зависимости от режима фильтрации
   const getCompletionDate = (taskData) => {
+    // Если режим completion и есть completion columns, берем дату из них
+    if (filteringMode === 'completion' && completionColumns && completionColumns.length > 0) {
+      const completionColumnIndices = completionColumns
+        .map((columnName) => getColumnIndexByName(cfdData.columns, columnName))
+        .filter((idx) => idx >= 0);
+
+      let latestCompletionTimestamp = null;
+
+      completionColumnIndices.forEach((columnIndex) => {
+        const startTimes = taskData.starts[columnIndex] || [];
+        startTimes.forEach((ts) => {
+          const timestamp = Number(ts);
+          if (latestCompletionTimestamp === null || timestamp > latestCompletionTimestamp) {
+            latestCompletionTimestamp = timestamp;
+          }
+        });
+      });
+
+      if (latestCompletionTimestamp) {
+        return new Date(latestCompletionTimestamp).toISOString().split('T')[0];
+      }
+    }
+
+    // Иначе берем дату из последней колонки, где была задача
     const lastColumnIndex = cfdData.columns.length - 1;
     const completionColumnStarts = taskData.starts[lastColumnIndex];
     
@@ -66,7 +91,7 @@ function ControlChartTable({ tasks, cfdData }) {
             return (
               <TableRow key={taskKey}>
                 <TableCell>{taskKey}</TableCell>
-                <TableCell align="right">{Math.round(cycleTimeDays * 10) / 10}</TableCell>
+                <TableCell align="right">{Math.round(cycleTimeDays * 100) / 100}</TableCell>
                 <TableCell align="right">{completionDate}</TableCell>
               </TableRow>
             );

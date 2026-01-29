@@ -22,7 +22,8 @@ function ControlChartPage() {
 
   const { cfdData } = useJiraDataContext();
   const { displayedTasks } = useChartDataContext();
-  const { selectedColumns, timeframeFrom, timeframeTo } = useGlobalSettings();
+  const { selectedColumns, timeframeFrom, timeframeTo, completionColumns, filteringMode } =
+    useGlobalSettings();
 
   const handleTableChange = (event) => {
     setShowTable(event.target.checked);
@@ -58,7 +59,14 @@ function ControlChartPage() {
         />
         Показать отчет как таблицу
       </label>
-      {showTable && <ControlChartTable tasks={displayedTasks} cfdData={cfdData} />}
+      {showTable && (
+        <ControlChartTable
+          tasks={displayedTasks}
+          cfdData={cfdData}
+          completionColumns={completionColumns}
+          filteringMode={filteringMode}
+        />
+      )}
     </div>
   );
 }
