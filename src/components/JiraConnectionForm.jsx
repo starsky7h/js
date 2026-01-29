@@ -1,3 +1,9 @@
+/**
+ * Requirements:
+ * - Validate JIRA connection inputs before any request.
+ * - Surface connection errors in the UI with user-friendly messages.
+ * - Keep connection state (loading/testing) consistent for all outcomes.
+ */
 import React, { useState } from 'react';
 import {
   Box,

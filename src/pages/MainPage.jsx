@@ -11,6 +11,7 @@ import TasksTable from '../components/TasksTable/TasksTable';
 import CumulativeDiagram from '../components/CumulativeDiagram/CumulativeDiagram';
 import AgingChart from '../components/AgingChart/AgingChart';
 import ThroughputChart from '../components/ThroughputChart/ThroughputChart';
+import ControlChartPage from '../components/ControlChart/ControlChartPage';
 import { sendPageViewEvent } from '../utils/google-analytics';
 import { isDebug } from '../utils/utils';
 import ExportDataButton from '../components/ExportDataButton';
@@ -33,7 +34,7 @@ function TabPanel(props) {
 export default function MainPage() {
   const { isLoading, boardConfig, cfdData, updateUserFilters } = useJiraDataContext();
   const [searchParams, setSearchParams] = useSearchParams();
-  const tabNames = ['cycleTime', 'throughput', 'agingChart', 'cfd', 'predictability', 'tasks'];
+  const tabNames = ['cycleTime', 'throughput', 'agingChart', 'cfd', 'controlChart', 'predictability', 'tasks'];
   const tabParam = searchParams.get('tab');
   const [value, setValue] = useState(Math.max(tabNames.indexOf(tabParam), 0));
 
@@ -64,9 +65,12 @@ export default function MainPage() {
         await sendPageViewEvent('Cumulative Flow Diagram', 'cfd');
         break;
       case 4:
-        await sendPageViewEvent('Predictability Chart', 'predictability');
+        await sendPageViewEvent('Control Chart', 'controlChart');
         break;
       case 5:
+        await sendPageViewEvent('Predictability Chart', 'predictability');
+        break;
+      case 6:
         await sendPageViewEvent('Tasks Table', 'tasks');
         break;
       default:
@@ -102,6 +106,7 @@ export default function MainPage() {
           <Tab label="Throughput" />
           <Tab label="Aging Chart" />
           <Tab label="CFD" />
+          <Tab label="Control Chart" />
           <Tab label="Predictability" />
           <Tab label="Tasks Table" />
         </Tabs>
@@ -144,9 +149,12 @@ export default function MainPage() {
         <CumulativeDiagram />
       </TabPanel>
       <TabPanel value={value} index={4}>
-        <PredictabilityChart />
+        <ControlChartPage />
       </TabPanel>
       <TabPanel value={value} index={5}>
+        <PredictabilityChart />
+      </TabPanel>
+      <TabPanel value={value} index={6}>
         <TasksTable />
       </TabPanel>
       {/* {isDebug && (

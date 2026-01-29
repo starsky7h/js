@@ -1,3 +1,10 @@
+/**
+ * Requirements:
+ * - Build JIRA API URLs deterministically for cloud/server.
+ * - Normalize and validate auth config before requests.
+ * - Convert network/format failures into user-friendly errors.
+ * - Log request and parsing failures in debug mode.
+ */
 import { debugError, debugLog } from '../utils/utils';
 import { getAuthHeaders, validateJiraConfig } from '../config/jiraConfig';
 import { JIRA_API_ENDPOINTS } from '../config/constants';
@@ -25,6 +32,18 @@ const makeApiUrl = (baseUrl, path, params = new URLSearchParams()) => {
   });
 
   return url.toString();
+};
+
+const getConnectivityErrorMessage = (error) => {
+  const message = typeof error?.message === 'string' ? error.message : '';
+  const isTypeError = error instanceof TypeError || error?.name === 'TypeError';
+  const isNetworkMessage = message.includes('Failed to fetch') || message.includes('NetworkError');
+
+  if (isTypeError || isNetworkMessage) {
+    return 'Unable to connect to JIRA. Check VPN, base URL, and network access.';
+  }
+
+  return null;
 };
 
 const makeAuthenticatedRequest = async (url, config = null) => {
@@ -88,7 +107,38 @@ const makeAuthenticatedRequest = async (url, config = null) => {
     return response;
   } catch (error) {
     debugError('API request failed:', error);
+    const connectivityMessage = getConnectivityErrorMessage(error);
+    if (connectivityMessage) {
+      throw new Error(connectivityMessage);
+    }
     throw error;
+  }
+};
+
+const parseJsonResponse = async (response) => {
+  const contentType = response.headers.get('content-type') || '';
+  const responseText = await response.text();
+
+  if (!contentType.includes('application/json')) {
+    debugError('Non-JSON response received from JIRA', {
+      contentType,
+      responseSnippet: responseText.slice(0, 200)
+    });
+    throw new Error('Unexpected response from JIRA. Check VPN, base URL, and access permissions.');
+  }
+
+  if (!responseText) {
+    throw new Error('Empty response from JIRA. Check VPN, base URL, and access permissions.');
+  }
+
+  try {
+    return JSON.parse(responseText);
+  } catch (error) {
+    debugError('Failed to parse JSON response from JIRA', {
+      error,
+      responseSnippet: responseText.slice(0, 200)
+    });
+    throw new Error('Invalid JSON response from JIRA. Check VPN, base URL, and access permissions.');
   }
 };
 
@@ -110,7 +160,7 @@ export const fetchBoardConfig = async (baseUrl, rapidViewId, config = null) => {
     const params = new URLSearchParams({ returnDefaultBoard: 'false', rapidViewId });
     const url = makeApiUrl(baseUrl, JIRA_API_ENDPOINTS.BOARD_CONFIG, params);
     const response = await makeAuthenticatedRequest(url, config);
-    return await response.json();
+    return await parseJsonResponse(response);
   } catch (error) {
     debugError('Error fetching board config:', error);
     throw error;
@@ -122,7 +172,7 @@ export const fetchEditModelConfig = async (baseUrl, rapidViewId, config = null) 
     const params = new URLSearchParams({ rapidViewId });
     const url = makeApiUrl(baseUrl, JIRA_API_ENDPOINTS.EDIT_MODEL_CONFIG, params);
     const response = await makeAuthenticatedRequest(url, config);
-    return await response.json();
+    return await parseJsonResponse(response);
   } catch (error) {
     debugError('Error fetching edit model config:', error);
     throw error;
@@ -147,7 +197,7 @@ export const fetchCFDData = async (
     const url = makeApiUrl(baseUrl, JIRA_API_ENDPOINTS.CFD_DATA, params);
 
     const response = await makeAuthenticatedRequest(url, config);
-    return await response.json();
+    return await parseJsonResponse(response);
   } catch (error) {
     debugError('Error fetching CFD data:', error);
     throw error;
@@ -159,7 +209,7 @@ export const fetchBoards = async (baseUrl, config = null) => {
   try {
     const url = makeApiUrl(baseUrl, JIRA_API_ENDPOINTS.BOARDS);
     const response = await makeAuthenticatedRequest(url, config);
-    return await response.json();
+    return await parseJsonResponse(response);
   } catch (error) {
     debugError('Error fetching boards:', error);
     throw error;
@@ -183,7 +233,7 @@ export const fetchProjects = async (baseUrl, config = null) => {
       const url = makeApiUrl(baseUrl, endpoint);
       debugLog(`Trying projects endpoint: ${endpoint}`);
       const response = await makeAuthenticatedRequest(url, config);
-      const data = await response.json();
+      const data = await parseJsonResponse(response);
       debugLog(`Successfully fetched projects from ${endpoint}`, { count: data.length || data.values?.length });
       return data;
     } catch (error) {
@@ -212,7 +262,7 @@ export const fetchProjectBoards = async (baseUrl, projectKey, config = null) => 
       const url = makeApiUrl(baseUrl, endpoint, new URLSearchParams({ projectKeyOrId: projectKey }));
       debugLog(`Trying project boards endpoint: ${endpoint}`);
       const response = await makeAuthenticatedRequest(url, config);
-      const data = await response.json();
+      const data = await parseJsonResponse(response);
       
       // Check if we got valid data
       if (data.values && Array.isArray(data.values)) {
