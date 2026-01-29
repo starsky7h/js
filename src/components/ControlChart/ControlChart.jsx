@@ -7,10 +7,12 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
+  ReferenceLine,
 } from 'recharts';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
-import { durationToReadableFormat, debugLog } from '../../utils/utils';
+import Box from '@mui/material/Box';
+import { durationToReadableFormat, debugLog, calculatePercentile } from '../../utils/utils';
 
 const styles = {
   status: {
@@ -27,32 +29,18 @@ const styles = {
   },
 };
 
-function CustomTooltip({ active, payload, cfdData, selectedColumns }) {
+function CustomTooltip({ active, payload }) {
   if (active && payload && payload.length) {
     const task = payload[0].payload;
-
-    const statusDurations = cfdData.columns
-      .filter((column) => selectedColumns.includes(column.name))
-      .map((column) => {
-        const columnIndex = cfdData.columns.findIndex((col) => col.name === column.name);
-        const columnDuration = task.durations[columnIndex] || 0;
-        return {
-          name: column.name,
-          duration: columnDuration,
-        };
-      });
+    const cycleTimeDays = Math.round(task.leadTime);
 
     return (
-      <Paper style={{ padding: '10px' }}>
-        <Typography variant="subtitle1">{task.taskId}</Typography>
-        {statusDurations.map((status) => (
-          <div style={styles.row} key={status.name}>
-            <span style={styles.status}>{status.name}</span>
-            <span style={styles.leadTime}>{durationToReadableFormat(status.duration)}</span>
-          </div>
-        ))}
+      <Paper style={{ padding: '10px', minWidth: '150px' }}>
+        <Typography variant="body2" style={{ marginBottom: '4px' }}>
+          {task.startDate}
+        </Typography>
         <Typography variant="body2">
-          Cycle Time: {durationToReadableFormat(task.leadTime)}
+          Default Dataset: <strong>{cycleTimeDays}d</strong>
         </Typography>
       </Paper>
     );
@@ -115,6 +103,22 @@ const generateIntervalLabels = (startDate, endDate) => {
 function ControlChart({ displayedTasks, cfdData, selectedColumns, timeframeFrom, timeframeTo }) {
   const [activeTask, setActiveTask] = useState(null);
 
+  // Расчет перцентилей
+  const percentiles = useMemo(() => {
+    const leadTimes = Object.values(displayedTasks).map(
+      (task) => task.leadTime / 86400000
+    ); // конвертация в дни
+
+    if (leadTimes.length === 0) {
+      return { p50: 0, p85: 0 };
+    }
+
+    return {
+      p50: calculatePercentile(leadTimes, 50),
+      p85: calculatePercentile(leadTimes, 85),
+    };
+  }, [displayedTasks]);
+
   const transformedData = useMemo(() => {
     let earliestDate = new Date(timeframeTo).getTime();
 
@@ -130,7 +134,8 @@ function ControlChart({ displayedTasks, cfdData, selectedColumns, timeframeFrom,
         taskId,
         startDate: new Date(latestStart).toISOString().split('T')[0],
         startDateValue: latestStart,
-        leadTime: taskData.leadTime,
+        leadTime: taskData.leadTime / 86400000, // конвертация в дни для оси Y
+        leadTimeMs: taskData.leadTime, // храним для tooltip
         durations: taskData.durations,
       };
     });
@@ -158,34 +163,91 @@ function ControlChart({ displayedTasks, cfdData, selectedColumns, timeframeFrom,
   };
 
   return (
-    <ResponsiveContainer width="100%" height={600}>
-      <ScatterChart
-        margin={{ top: 20, right: 20, bottom: 20, left: 20 }}
-        onClick={handleChartClick}
-      >
-        <CartesianGrid horizontal vertical={false} />
-        <XAxis
-          type="number"
-          dataKey="startDateValue"
-          domain={['dataMin', 'dataMax']}
-          tickFormatter={formatDateFromAxisValue}
-          ticks={tickValues}
-        />
-        <YAxis type="number" dataKey="leadTime" />
-        <Tooltip
-          content={
-            <CustomTooltip
-              active={!!activeTask}
-              payload={activeTask ? [activeTask] : []}
-              cfdData={cfdData}
-              selectedColumns={selectedColumns}
-            />
-          }
-          active={!!activeTask}
-        />
-        <Scatter name="Tasks" data={transformedData} fill="#8884d8" onClick={handleScatterClick} />
-      </ScatterChart>
-    </ResponsiveContainer>
+    <>
+      <ResponsiveContainer width="100%" height={600}>
+        <ScatterChart
+          margin={{ top: 20, right: 20, bottom: 20, left: 20 }}
+          onClick={handleChartClick}
+        >
+          <CartesianGrid horizontal vertical={false} />
+          <XAxis
+            type="number"
+            dataKey="startDateValue"
+            domain={['dataMin', 'dataMax']}
+            tickFormatter={formatDateFromAxisValue}
+            ticks={tickValues}
+          />
+          <YAxis
+            type="number"
+            dataKey="leadTime"
+            label={{ value: 'Cycle Time (days)', angle: -90, position: 'insideLeft' }}
+          />
+          <Tooltip
+            content={<CustomTooltip active={!!activeTask} payload={activeTask ? [activeTask] : []} />}
+            active={!!activeTask}
+          />
+          {/* Линия 50-го перцентиля */}
+          <ReferenceLine
+            y={percentiles.p50}
+            stroke="#8884d8"
+            strokeDasharray="5 5"
+            strokeWidth={2}
+            label={{
+              value: `50th Percentile: ${Math.round(percentiles.p50 * 10) / 10}d`,
+              position: 'right',
+              fill: '#8884d8',
+              fontSize: 12,
+            }}
+          />
+          {/* Линия 85-го перцентиля */}
+          <ReferenceLine
+            y={percentiles.p85}
+            stroke="#ff4444"
+            strokeDasharray="5 5"
+            strokeWidth={2}
+            label={{
+              value: `85th Percentile: ${Math.round(percentiles.p85 * 10) / 10}d`,
+              position: 'right',
+              fill: '#ff4444',
+              fontSize: 12,
+            }}
+          />
+          <Scatter name="Tasks" data={transformedData} fill="#8884d8" onClick={handleScatterClick} />
+        </ScatterChart>
+      </ResponsiveContainer>
+
+      {/* Легенда перцентилей */}
+      <Box display="flex" justifyContent="center" gap={4} mt={2}>
+        <Box display="flex" alignItems="center">
+          <Box
+            width={30}
+            height={3}
+            bgcolor="#8884d8"
+            mr={1}
+            sx={{ borderStyle: 'dashed', borderWidth: '1px 0', borderColor: '#8884d8' }}
+          />
+          <Typography variant="body2">
+            50th Percentile: {Math.round(percentiles.p50 * 10) / 10}d (
+            {Math.round(percentiles.p50 * 24 * 10) / 10}h {Math.round(percentiles.p50 * 24 * 60) % 60}
+            m)
+          </Typography>
+        </Box>
+        <Box display="flex" alignItems="center">
+          <Box
+            width={30}
+            height={3}
+            bgcolor="#ff4444"
+            mr={1}
+            sx={{ borderStyle: 'dashed', borderWidth: '1px 0', borderColor: '#ff4444' }}
+          />
+          <Typography variant="body2">
+            85th Percentile: {Math.round(percentiles.p85 * 10) / 10}d (
+            {Math.round(percentiles.p85 * 24 * 10) / 10}h {Math.round(percentiles.p85 * 24 * 60) % 60}
+            m)
+          </Typography>
+        </Box>
+      </Box>
+    </>
   );
 }
 
