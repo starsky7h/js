@@ -249,7 +249,7 @@ function millisecondsToMonths(milliseconds) {
 }
 
 function millisecondsToTotalDays(milliseconds) {
-  return Math.ceil(milliseconds / 86400000);
+  return milliseconds / 86400000;
 }
 
 // @TODO убрать default, добавить days
