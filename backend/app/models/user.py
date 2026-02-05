@@ -24,5 +24,8 @@ class User(Base):
     # Relationship to Jira settings
     settings = relationship("JiraSettings", back_populates="user", cascade="all, delete-orphan", uselist=False)
     
+    # Relationship to Jira project and board selection
+    project_board = relationship("JiraProjectBoard", back_populates="user", cascade="all, delete-orphan", uselist=False)
+    
     def __repr__(self):
         return f"<User(id={self.id}, email={self.email})>"

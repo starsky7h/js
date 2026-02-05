@@ -101,13 +101,9 @@ const JiraConnectionForm = function JiraConnectionForm({ onConnectionSuccess, on
     try {
       const connectionValid = await testConnection();
       if (connectionValid) {
-        // Save to localStorage using storage service
-        const success = storageService.saveJiraConfig(formData);
-        if (success) {
-          onConnectionSuccess(formData);
-        } else {
-          setError('Failed to save configuration');
-        }
+        // DO NOT save credentials to localStorage - they will be saved to backend
+        // Only pass the connection data to parent component
+        onConnectionSuccess(formData);
       }
     } catch (err) {
       setError(err.message || 'Connection failed');

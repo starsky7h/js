@@ -1,5 +1,5 @@
 // contexts/GlobalSettingsContext.jsx
-import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import { createContext, useContext, useState, useEffect, useMemo } from 'react';
 
 const GlobalSettingsContext = createContext();
 
@@ -26,7 +26,7 @@ const initialSettings = {
   dataSourceOrigin: 'server',
 };
 
-export function GlobalSettingsProvider({ children }) {
+export const GlobalSettingsProvider = ({ children }) => {
   const [jiraBaseUrl, setJiraBaseUrl] = useState('');
   const [rapidView, setRapidView] = useState('');
 

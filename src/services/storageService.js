@@ -1,13 +1,25 @@
 import { STORAGE_KEYS } from '../config/constants';
 
 export const storageService = {
-  // Save JIRA configuration
+  // Save JIRA configuration (DEPRECATED - use saveJiraSelections instead)
+  // This method is kept for backward compatibility but should not be used for new code
   saveJiraConfig(config) {
+    console.warn('saveJiraConfig is deprecated. Use saveJiraSelections for non-sensitive data.');
+    return this.saveJiraSelections(config);
+  },
+
+  // Save only non-sensitive JIRA selections (project, board)
+  // Credentials should NEVER be stored in localStorage - use backend instead
+  saveJiraSelections(selections) {
     try {
-      localStorage.setItem(STORAGE_KEYS.JIRA_CONFIG, JSON.stringify(config));
+      const safeData = {
+        selectedProject: selections.selectedProject,
+        selectedBoard: selections.selectedBoard,
+      };
+      localStorage.setItem(STORAGE_KEYS.JIRA_CONFIG, JSON.stringify(safeData));
       return true;
     } catch (error) {
-      console.error('Failed to save JIRA config:', error);
+      console.error('Failed to save JIRA selections:', error);
       return false;
     }
   },
@@ -20,6 +32,26 @@ export const storageService = {
     } catch (error) {
       console.error('Failed to load JIRA config:', error);
       return null;
+    }
+  },
+
+  // Migrate old localStorage data by removing sensitive fields
+  migrateJiraConfig() {
+    try {
+      const config = this.loadJiraConfig();
+      if (config && (config.baseUrl || config.username || config.password || config.apiToken)) {
+        console.log('Migrating localStorage: removing sensitive credentials');
+        const safeData = {
+          selectedProject: config.selectedProject,
+          selectedBoard: config.selectedBoard,
+        };
+        localStorage.setItem(STORAGE_KEYS.JIRA_CONFIG, JSON.stringify(safeData));
+        return true;
+      }
+      return false;
+    } catch (error) {
+      console.error('Failed to migrate JIRA config:', error);
+      return false;
     }
   },
 

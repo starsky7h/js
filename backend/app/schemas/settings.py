@@ -71,9 +71,9 @@ class JiraSettingsResponse(BaseModel):
             jira_type=settings.jira_type,
             jira_url=settings.jira_url,
             email=settings.email,
-            token=settings.encrypted_token,  # Already decrypted by service
+            token=settings.token if hasattr(settings, 'token') else settings.encrypted_token,
             username=settings.username,
-            password=settings.encrypted_password,  # Already decrypted by service
+            password=settings.password if hasattr(settings, 'password') else settings.encrypted_password,
             created_at=settings.created_at,
             updated_at=settings.updated_at
         )

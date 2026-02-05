@@ -87,8 +87,8 @@ async def login(
             detail="Invalid credentials"
         )
     
-    # Generate tokens
-    access_token = auth_service.create_access_token(str(user.id))
+    # Generate tokens with email included
+    access_token = auth_service.create_access_token(str(user.id), user.email)
     refresh_token = auth_service.create_refresh_token(str(user.id))
     
     return TokenResponse(

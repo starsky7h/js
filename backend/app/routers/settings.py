@@ -10,8 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.security import get_current_user
 from app.repositories.settings_repository import SettingsRepository
+from app.repositories.project_board_repository import ProjectBoardRepository
 from app.services.settings_service import SettingsService
+from app.services.project_board_service import ProjectBoardService
 from app.schemas.settings import JiraSettingsRequest, JiraSettingsResponse
+from app.schemas.project_board import ProjectBoardRequest, ProjectBoardResponse
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
 
@@ -20,6 +23,12 @@ def get_settings_service(db: AsyncSession = Depends(get_db)) -> SettingsService:
     """Dependency for getting SettingsService instance."""
     settings_repo = SettingsRepository(db)
     return SettingsService(settings_repo)
+
+
+def get_project_board_service(db: AsyncSession = Depends(get_db)) -> ProjectBoardService:
+    """Dependency for getting ProjectBoardService instance."""
+    project_board_repo = ProjectBoardRepository(db)
+    return ProjectBoardService(project_board_repo)
 
 
 @router.get("", response_model=JiraSettingsResponse)
@@ -31,16 +40,31 @@ async def get_settings(
     Get Jira settings for authenticated user.
     
     Returns settings with decrypted token/password for client use.
+    
+    Returns 422 if decryption fails (encryption key changed or data corrupted).
     """
-    settings = await settings_service.get_settings(current_user_id)
+    try:
+        settings = await settings_service.get_settings(current_user_id)
+        
+        if settings is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Settings not found"
+            )
+        
+        return JiraSettingsResponse.from_db_model(settings)
     
-    if settings is None:
+    except ValueError as e:
+        # Decryption error - settings exist but can't be decrypted
+        if "decrypt" in str(e).lower():
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Failed to decrypt stored credentials. Please reconfigure your JIRA connection."
+            )
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Settings not found"
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
         )
-    
-    return JiraSettingsResponse.from_db_model(settings)
 
 
 @router.post("", response_model=JiraSettingsResponse, status_code=status.HTTP_201_CREATED)
@@ -130,6 +154,103 @@ async def delete_settings(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Settings not found"
+        )
+    
+    return None
+
+
+# Project and Board endpoints
+@router.get("/project-board", response_model=ProjectBoardResponse)
+async def get_project_board(
+    current_user_id: str = Depends(get_current_user),
+    project_board_service: ProjectBoardService = Depends(get_project_board_service)
+):
+    """
+    Get selected project and board for authenticated user.
+    
+    Returns the user's currently selected JIRA project and board.
+    """
+    pb = await project_board_service.get_project_board(current_user_id)
+    
+    if pb is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Project and board selection not found"
+        )
+    
+    # Parse JSON data back to dict for response
+    import json
+    return ProjectBoardResponse(
+        id=str(pb.id),
+        project_id=pb.project_id,
+        project_key=pb.project_key,
+        project_name=pb.project_name,
+        project_data=json.loads(pb.project_data),
+        board_id=pb.board_id,
+        board_name=pb.board_name,
+        board_type=pb.board_type,
+        board_data=json.loads(pb.board_data),
+        created_at=pb.created_at,
+        updated_at=pb.updated_at
+    )
+
+
+@router.post("/project-board", response_model=ProjectBoardResponse, status_code=status.HTTP_201_CREATED)
+async def save_project_board(
+    request: ProjectBoardRequest,
+    current_user_id: str = Depends(get_current_user),
+    project_board_service: ProjectBoardService = Depends(get_project_board_service)
+):
+    """
+    Save or update selected project and board for authenticated user.
+    
+    - **selected_project**: Full project object from JIRA API
+    - **selected_board**: Full board object from JIRA API
+    """
+    try:
+        pb = await project_board_service.save_project_board(
+            user_id=current_user_id,
+            selected_project=request.selected_project,
+            selected_board=request.selected_board
+        )
+        
+        # Parse JSON data back to dict for response
+        import json
+        return ProjectBoardResponse(
+            id=str(pb.id),
+            project_id=pb.project_id,
+            project_key=pb.project_key,
+            project_name=pb.project_name,
+            project_data=json.loads(pb.project_data),
+            board_id=pb.board_id,
+            board_name=pb.board_name,
+            board_type=pb.board_type,
+            board_data=json.loads(pb.board_data),
+            created_at=pb.created_at,
+            updated_at=pb.updated_at
+        )
+    
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
+
+
+@router.delete("/project-board", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_project_board(
+    current_user_id: str = Depends(get_current_user),
+    project_board_service: ProjectBoardService = Depends(get_project_board_service)
+):
+    """
+    Delete selected project and board for authenticated user.
+    """
+    deleted = await project_board_service.delete_project_board(current_user_id)
+    
+    if not deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Project and board selection not found"
         )
     
     return None

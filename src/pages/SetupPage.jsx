@@ -10,19 +10,26 @@ import {
   Stepper,
   Step,
   StepLabel,
-  Chip
+  Chip,
+  Divider,
+  CircularProgress
 } from '@mui/material';
-import { Cloud, CheckCircle } from '@mui/icons-material';
+import { Cloud, CheckCircle, Logout } from '@mui/icons-material';
 import JiraConnectionForm from '../components/JiraConnectionForm';
 import ProjectSelector from '../components/ProjectSelector';
 import BoardSelector from '../components/BoardSelector';
 import { APP_ROUTES } from '../config/constants';
 import { storageService } from '../services/storageService';
+import { useAuth } from '../contexts/AuthContext';
+import apiClient from '../services/apiClient';
+import tokenStorage from '../services/tokenStorage';
 
-const SetupPage = () => {
+const SetupPage = ({ onConfigurationComplete }) => {
   const navigate = useNavigate();
+  const { logout, user, isLoading: authLoading } = useAuth();
   const [activeStep, setActiveStep] = useState(0);
   const [connectionConfig, setConnectionConfig] = useState(null);
+  const [savedSettings, setSavedSettings] = useState(null);
   const [selectedProject, setSelectedProject] = useState(null);
   const [selectedBoard, setSelectedBoard] = useState(null);
   const [error, setError] = useState('');
@@ -30,34 +37,196 @@ const SetupPage = () => {
   const steps = ['Connect to JIRA', 'Select Project', 'Select Board', 'Complete'];
 
   useEffect(() => {
-    // Check if we already have a complete configuration
-    const savedConfig = storageService.loadJiraConfig();
-    if (savedConfig && savedConfig.baseUrl && savedConfig.username) {
-      // Check if we have authentication credentials
-      const hasAuth = (savedConfig.serverType === 'cloud' && savedConfig.apiToken) ||
-                     (savedConfig.serverType === 'server' && savedConfig.password);
-      
-      if (hasAuth) {
-        setConnectionConfig(savedConfig);
-        // If we also have project and board, skip to appropriate step
-        if (savedConfig.selectedProject && savedConfig.selectedBoard) {
-          setSelectedProject(savedConfig.selectedProject);
-          setSelectedBoard(savedConfig.selectedBoard);
-          setActiveStep(3);
-        } else if (savedConfig.selectedProject) {
-          setSelectedProject(savedConfig.selectedProject);
-          setActiveStep(2);
-        } else {
-          setActiveStep(1);
+    // Load settings from backend and determine starting step
+    const loadBackendSettings = async () => {
+      try {
+        const token = tokenStorage.getAccessToken();
+        if (token) {
+          // Try to load project and board from backend first
+          try {
+            const projectBoard = await apiClient.getProjectBoard();
+            if (projectBoard && projectBoard.project_data && projectBoard.board_data) {
+              console.log('Backend project and board found:', projectBoard);
+              
+              // Load JIRA connection settings
+              try {
+                const settings = await apiClient.getSettings();
+                if (settings) {
+                  console.log('Backend settings found:', settings);
+                  
+                  // Restore connection config
+                  const config = {
+                    baseUrl: settings.jira_url,
+                    serverType: settings.jira_type,
+                  };
+                  
+                  if (settings.jira_type === 'cloud') {
+                    config.username = settings.email;
+                    config.apiToken = settings.token;
+                  } else {
+                    config.username = settings.username;
+                    config.password = settings.password;
+                  }
+                  
+                  setConnectionConfig(config);
+                  setSavedSettings(settings);
+                }
+              } catch (settingsErr) {
+                // Handle decryption errors
+                if (settingsErr.status === 422) {
+                  console.error('Stored credentials are corrupted:', settingsErr);
+                  setError('Сохраненные учетные данные повреждены. Пожалуйста, настройте подключение заново.');
+                  setActiveStep(0);
+                  return;
+                }
+              }
+              
+              setSelectedProject(projectBoard.project_data);
+              setSelectedBoard(projectBoard.board_data);
+              setActiveStep(3); // Complete - user can go to dashboard
+              console.log('User is fully configured - showing complete step');
+              return;
+            }
+          } catch (err) {
+            console.log('No project and board in backend:', err.message);
+          }
+          
+          // Load JIRA connection settings
+          try {
+            const settings = await apiClient.getSettings();
+            if (settings) {
+              console.log('Backend settings found:', settings);
+              
+              // Restore connection config
+              const config = {
+                baseUrl: settings.jira_url,
+                serverType: settings.jira_type,
+              };
+              
+              if (settings.jira_type === 'cloud') {
+                config.username = settings.email;
+                config.apiToken = settings.token;
+              } else {
+                config.username = settings.username;
+                config.password = settings.password;
+              }
+              
+              setConnectionConfig(config);
+              setSavedSettings(settings);
+              
+              // Check localStorage for project/board selections (fallback)
+              const savedConfig = storageService.loadJiraConfig();
+              
+              if (savedConfig?.selectedProject && savedConfig?.selectedBoard) {
+                console.log('Backend settings + localStorage selections found');
+                setSelectedProject(savedConfig.selectedProject);
+                setSelectedBoard(savedConfig.selectedBoard);
+                setActiveStep(3); // Complete
+              } else if (savedConfig?.selectedProject) {
+                console.log('Backend settings + project found, need to select board');
+                setSelectedProject(savedConfig.selectedProject);
+                setActiveStep(2); // Select Board
+              } else {
+                console.log('Backend settings found, need to select project and board');
+                setActiveStep(1); // Select Project
+              }
+              return;
+            }
+          } catch (err) {
+            // Handle decryption errors
+            if (err.status === 422) {
+              console.error('Stored credentials are corrupted:', err);
+              setError('Сохраненные учетные данные повреждены. Пожалуйста, настройте подключение заново.');
+              setActiveStep(0);
+              return;
+            }
+            console.log('No backend settings found:', err.message);
+          }
         }
+      } catch (err) {
+        console.log('Error loading backend settings:', err.message);
       }
-    }
+      
+      // Check localStorage for backward compatibility
+      const savedConfig = storageService.loadJiraConfig();
+      if (savedConfig?.selectedProject && savedConfig?.selectedBoard) {
+        console.log('No backend settings, but localStorage has selections');
+        setSelectedProject(savedConfig.selectedProject);
+        setSelectedBoard(savedConfig.selectedBoard);
+        setActiveStep(0); // Need to connect to JIRA
+      } else {
+        console.log('No settings found - starting from step 0');
+        setActiveStep(0);
+      }
+    };
+    
+    loadBackendSettings();
   }, []);
 
-  const handleConnectionSuccess = (config) => {
+  const handleConnectionSuccess = async (config) => {
+    console.log('SetupPage - handleConnectionSuccess:', config);
     setConnectionConfig(config);
-    setActiveStep(1);
     setError('');
+    
+    // Check if user is authenticated
+    const token = tokenStorage.getAccessToken();
+    console.log('Current access token:', token ? 'exists' : 'missing');
+    
+    if (!token) {
+      console.error('No access token found - user may need to login again');
+      setError('Сессия истекла. Пожалуйста, войдите снова.');
+      setTimeout(() => {
+        logout();
+        navigate('/login');
+      }, 2000);
+      return;
+    }
+    
+    // Automatically save settings to backend
+    try {
+      const settingsData = {
+        jira_type: config.serverType,
+        jira_url: config.baseUrl,
+      };
+
+      // Add type-specific fields
+      if (config.serverType === 'cloud') {
+        settingsData.email = config.username;
+        settingsData.token = config.apiToken;
+      } else {
+        settingsData.username = config.username;
+        settingsData.password = config.password;
+      }
+
+      console.log('Auto-saving settings to backend:', settingsData);
+      const savedSettings = await apiClient.createSettings(settingsData);
+      console.log('Settings saved successfully:', savedSettings);
+      setSavedSettings(savedSettings);
+      
+      // Move to next step (Select Project)
+      setActiveStep(1);
+    } catch (err) {
+      console.error('Error auto-saving settings:', err);
+      
+      // Handle authentication errors
+      if (err.name === 'UnauthorizedError') {
+        setError('Сессия истекла. Пожалуйста, войдите снова.');
+        setTimeout(() => {
+          logout();
+          navigate('/login');
+        }, 2000);
+        return;
+      }
+      
+      // Don't block the flow if save fails for other reasons
+      console.warn('Settings not saved to backend, but continuing');
+      setActiveStep(1);
+    }
+  };
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
   };
 
   const handleProjectSelected = (project) => {
@@ -70,17 +239,47 @@ const SetupPage = () => {
     setSelectedBoard(board);
     setActiveStep(3);
     
-    // Save the complete configuration
-    const completeConfig = {
-      ...connectionConfig,
-      selectedProject,
-      selectedBoard: board
+    // Save project and board selections to backend
+    const saveSelections = async () => {
+      try {
+        const data = {
+          selected_project: selectedProject,
+          selected_board: board
+        };
+        
+        console.log('Saving project and board to backend:', data);
+        await apiClient.saveProjectBoard(data);
+        console.log('Project and board saved successfully');
+        
+        // Also save to localStorage for backward compatibility
+        const safeSelections = {
+          selectedProject,
+          selectedBoard: board
+        };
+        storageService.saveJiraSelections(safeSelections);
+        storageService.saveLastBoard(board);
+      } catch (err) {
+        console.error('Error saving project and board:', err);
+        // Don't block the flow if save fails
+        // Still save to localStorage as fallback
+        const safeSelections = {
+          selectedProject,
+          selectedBoard: board
+        };
+        storageService.saveJiraSelections(safeSelections);
+        storageService.saveLastBoard(board);
+      }
     };
-    storageService.saveJiraConfig(completeConfig);
-    storageService.saveLastBoard(board);
+    
+    saveSelections();
   };
 
   const handleComplete = () => {
+    // Notify parent that configuration is complete
+    if (onConfigurationComplete) {
+      onConfigurationComplete();
+    }
+    
     navigate(APP_ROUTES.MAIN, { 
       state: { 
         jiraConfig: connectionConfig,
@@ -138,30 +337,37 @@ const SetupPage = () => {
           <Paper sx={{ p: 4, textAlign: 'center' }}>
             <CheckCircle color="success" sx={{ fontSize: 64, mb: 2 }} />
             <Typography variant="h5" gutterBottom>
-              Setup Complete!
+              Настройка завершена!
             </Typography>
             <Typography variant="body1" color="text.secondary" paragraph>
-              You're all set to start analyzing your JIRA metrics.
+              Вы готовы к анализу метрик JIRA.
             </Typography>
             
             <Box sx={{ mt: 3 }}>
               <Chip 
                 icon={<Cloud />} 
-                label={`Project: ${selectedProject?.name || 'Selected Project'}`} 
+                label={`Проект: ${selectedProject?.name || 'Выбранный проект'}`} 
                 color="primary" 
                 sx={{ mb: 1 }}
               />
               <Chip 
                 icon={<Cloud />} 
-                label={`Board: ${selectedBoard?.name || 'Selected Board'}`} 
+                label={`Доска: ${selectedBoard?.name || 'Выбранная доска'}`} 
                 color="primary" 
                 sx={{ mb: 2 }}
               />
             </Box>
+
+            {/* Show settings status */}
+            {savedSettings && (
+              <Alert severity="success" sx={{ mt: 2, mb: 2 }}>
+                Настройки JIRA сохранены на сервере
+              </Alert>
+            )}
             
             <Box sx={{ display: 'flex', gap: 2, justifyContent: 'center', mt: 3 }}>
               <Button variant="outlined" onClick={handleReset}>
-                Setup New Connection
+                Новое подключение
               </Button>
               <Button 
                 variant="contained" 
@@ -169,7 +375,7 @@ const SetupPage = () => {
                 onClick={handleComplete}
                 startIcon={<Cloud />}
               >
-                Go to Dashboard
+                Перейти к дашборду
               </Button>
             </Box>
           </Paper>
@@ -183,9 +389,29 @@ const SetupPage = () => {
   return (
     <Container maxWidth="lg">
       <Box sx={{ py: 4 }}>
-        <Typography variant="h3" component="h1" gutterBottom align="center">
-          JIRA Metrics Plugin
-        </Typography>
+        {authLoading ? (
+          <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '50vh' }}>
+            <CircularProgress />
+          </Box>
+        ) : (
+          <>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+              <Box>
+                <Typography variant="h3" component="h1" gutterBottom>
+                  JIRA Metrics Plugin
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Пользователь: {user?.email || 'Неизвестно'}
+                </Typography>
+              </Box>
+              <Button
+                variant="outlined"
+                startIcon={<Logout />}
+                onClick={handleLogout}
+              >
+                Выйти
+              </Button>
+            </Box>
         
         <Typography variant="h6" color="text.secondary" align="center" paragraph>
           Connect your JIRA instance to start analyzing your workflow metrics
@@ -230,6 +456,8 @@ const SetupPage = () => {
         </Box>
 
         {renderStepContent(activeStep)}
+          </>
+        )}
       </Box>
     </Container>
   );

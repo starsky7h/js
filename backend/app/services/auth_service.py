@@ -123,12 +123,13 @@ class AuthService:
         
         return user
     
-    def create_access_token(self, user_id: str) -> str:
+    def create_access_token(self, user_id: str, email: str = None) -> str:
         """
         Create JWT access token with 15-minute expiration.
         
         Args:
             user_id: User ID to include in token payload
+            email: User email to include in token payload (optional)
             
         Returns:
             Encoded JWT token string
@@ -140,6 +141,10 @@ class AuthService:
             "exp": expire,
             "type": "access"
         }
+        
+        # Add email to payload if provided
+        if email:
+            payload["email"] = email
         
         token = jwt.encode(payload, settings.jwt_secret_key, algorithm=self.jwt_algorithm)
         return token

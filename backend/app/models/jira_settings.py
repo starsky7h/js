@@ -39,5 +39,26 @@ class JiraSettings(Base):
         CheckConstraint("jira_type IN ('server', 'cloud')", name="check_jira_type"),
     )
     
+    # Properties for compatibility with decrypted values
+    @property
+    def token(self):
+        """Get decrypted token (set by service layer)."""
+        return getattr(self, '_token', self.encrypted_token)
+    
+    @token.setter
+    def token(self, value):
+        """Set decrypted token."""
+        self._token = value
+    
+    @property
+    def password(self):
+        """Get decrypted password (set by service layer)."""
+        return getattr(self, '_password', self.encrypted_password)
+    
+    @password.setter
+    def password(self, value):
+        """Set decrypted password."""
+        self._password = value
+    
     def __repr__(self):
         return f"<JiraSettings(id={self.id}, user_id={self.user_id}, type={self.jira_type})>"
