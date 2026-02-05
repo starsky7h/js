@@ -33,32 +33,12 @@ A standalone web application for analyzing JIRA workflow metrics, including lead
    npm install
    ```
 
-3. **Configure environment variables**
-   ```bash
-   cp .env.example .env
-   ```
-   
-   Edit `.env` file with your JIRA credentials:
-   ```env
-   # For JIRA Cloud
-   REACT_APP_JIRA_BASE_URL=https://your-domain.atlassian.net
-   REACT_APP_JIRA_USERNAME=your-email@example.com
-   REACT_APP_JIRA_API_TOKEN=your-api-token
-   REACT_APP_JIRA_TYPE=cloud
-
-   # For JIRA Server
-   # REACT_APP_JIRA_BASE_URL=http://your-jira-server.com:8080
-   # REACT_APP_JIRA_USERNAME=your-username
-   # REACT_APP_JIRA_PASSWORD=your-password
-   # REACT_APP_JIRA_TYPE=server
-   ```
-
-4. **Start the development server**
+3. **Start the development server**
    ```bash
    npm start
    ```
 
-   The application will be available at `http://localhost:3000`
+   The application will be available at `http://localhost:3000`. You'll be guided through the JIRA connection setup process where you can configure your JIRA instance credentials through the user interface.
 
 ### Docker Deployment
 
@@ -144,11 +124,10 @@ src/
 
 | Variable | Description | Example |
 |----------|-------------|---------|
-| `REACT_APP_JIRA_BASE_URL` | JIRA instance URL | `https://company.atlassian.net` |
-| `REACT_APP_JIRA_USERNAME` | JIRA username/email | `user@company.com` |
-| `REACT_APP_JIRA_API_TOKEN` | API token (Cloud) | `1234567890abcdef` |
-| `REACT_APP_JIRA_PASSWORD` | Password (Server) | `your-password` |
-| `REACT_APP_JIRA_TYPE` | JIRA type (`cloud` or `server`) | `cloud` |
+| `REACT_APP_APP_NAME` | Application name | `Jira Metrics Plugin` |
+| `REACT_APP_VERSION` | Application version | `2.0.0` |
+
+**Note:** JIRA connection settings are configured through the user interface during the setup process, not through environment variables.
 
 ## Development
 
@@ -175,14 +154,12 @@ src/
    docker build -t jira-metrics-prod .
    ```
 
-2. **Run with environment variables**
+2. **Run the container**
    ```bash
-   docker run -p 80:80 \
-     -e REACT_APP_JIRA_BASE_URL=https://company.atlassian.net \
-     -e REACT_APP_JIRA_USERNAME=user@company.com \
-     -e REACT_APP_JIRA_API_TOKEN=your-token \
-     jira-metrics-prod
+   docker run -p 80:80 jira-metrics-prod
    ```
+
+   The application will be available at `http://localhost`. Configure JIRA connection through the setup wizard in the browser.
 
 ### Manual Deployment
 

@@ -1,0 +1,35 @@
+# Core Framework
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+
+# Database
+sqlalchemy[asyncio]==2.0.36
+asyncpg==0.30.0
+alembic==1.14.0
+
+# Authentication & Security
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+cryptography==41.0.7
+
+# Validation & Settings
+pydantic[email]==2.10.3
+pydantic-settings==2.7.0
+email-validator==2.2.0
+
+# Rate Limiting
+slowapi==0.1.9
+
+# Testing
+pytest==7.4.3
+pytest-asyncio==0.21.1
+hypothesis==6.92.1
+aiosqlite==0.19.0
+
+# Utilities
+python-dotenv==1.0.0
+
+# Build dependencies (for WSL/Linux)
+# If installation fails, install these system packages first:
+# sudo apt-get update
+# sudo apt-get install -y python3-dev build-essential libpq-dev
