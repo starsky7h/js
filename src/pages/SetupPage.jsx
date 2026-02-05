@@ -30,11 +30,27 @@ const SetupPage = () => {
   const steps = ['Connect to JIRA', 'Select Project', 'Select Board', 'Complete'];
 
   useEffect(() => {
-    // Check if we already have a configuration
+    // Check if we already have a complete configuration
     const savedConfig = storageService.loadJiraConfig();
-    if (savedConfig) {
-      setConnectionConfig(savedConfig);
-      setActiveStep(1);
+    if (savedConfig && savedConfig.baseUrl && savedConfig.username) {
+      // Check if we have authentication credentials
+      const hasAuth = (savedConfig.serverType === 'cloud' && savedConfig.apiToken) ||
+                     (savedConfig.serverType === 'server' && savedConfig.password);
+      
+      if (hasAuth) {
+        setConnectionConfig(savedConfig);
+        // If we also have project and board, skip to appropriate step
+        if (savedConfig.selectedProject && savedConfig.selectedBoard) {
+          setSelectedProject(savedConfig.selectedProject);
+          setSelectedBoard(savedConfig.selectedBoard);
+          setActiveStep(3);
+        } else if (savedConfig.selectedProject) {
+          setSelectedProject(savedConfig.selectedProject);
+          setActiveStep(2);
+        } else {
+          setActiveStep(1);
+        }
+      }
     }
   }, []);
 
@@ -200,6 +216,17 @@ const SetupPage = () => {
           <Typography variant="body2" color="text.secondary">
             Step {activeStep + 1} of {steps.length}
           </Typography>
+          
+          {activeStep > 0 && (
+            <Button 
+              variant="outlined" 
+              color="secondary"
+              onClick={handleReset}
+              size="small"
+            >
+              Start Over
+            </Button>
+          )}
         </Box>
 
         {renderStepContent(activeStep)}

@@ -6,7 +6,6 @@
  * - Log request and parsing failures in debug mode.
  */
 import { debugError, debugLog } from '../utils/utils';
-import { getAuthHeaders, validateJiraConfig } from '../config/jiraConfig';
 import { JIRA_API_ENDPOINTS } from '../config/constants';
 
 const makeApiUrl = (baseUrl, path, params = new URLSearchParams()) => {
@@ -47,28 +46,25 @@ const getConnectivityErrorMessage = (error) => {
 };
 
 const makeAuthenticatedRequest = async (url, config = null) => {
-  // Use provided config or fall back to global config
-  const activeConfig = config || window.JIRA_CONFIG;
-  
-  if (!activeConfig) {
-    throw new Error('No JIRA configuration available');
+  if (!config) {
+    throw new Error('JIRA configuration is required');
   }
 
   // Validate config
   const errors = [];
-  if (!activeConfig.baseUrl) {
+  if (!config.baseUrl) {
     errors.push('JIRA Base URL is required');
   }
   
-  if (activeConfig.serverType === 'cloud' && !activeConfig.apiToken) {
+  if (config.serverType === 'cloud' && !config.apiToken) {
     errors.push('JIRA API Token is required for Cloud JIRA');
   }
   
-  if (activeConfig.serverType === 'server' && !activeConfig.password) {
+  if (config.serverType === 'server' && !config.password) {
     errors.push('JIRA Password is required for Server JIRA');
   }
   
-  if (!activeConfig.username) {
+  if (!config.username) {
     errors.push('JIRA Username is required');
   }
 
@@ -78,10 +74,10 @@ const makeAuthenticatedRequest = async (url, config = null) => {
 
   // Create auth headers
   let authHeader;
-  if (activeConfig.serverType === 'cloud') {
-    authHeader = `Basic ${btoa(`${activeConfig.username}:${activeConfig.apiToken}`)}`;
+  if (config.serverType === 'cloud') {
+    authHeader = `Basic ${btoa(`${config.username}:${config.apiToken}`)}`;
   } else {
-    authHeader = `Basic ${btoa(`${activeConfig.username}:${activeConfig.password}`)}`;
+    authHeader = `Basic ${btoa(`${config.username}:${config.password}`)}`;
   }
 
   try {
@@ -155,7 +151,11 @@ const getCFDParams = (boardConfig, activeSwimlanes) => {
   return `${swimlaneIds}&${columnIds}`;
 };
 
-export const fetchBoardConfig = async (baseUrl, rapidViewId, config = null) => {
+export const fetchBoardConfig = async (baseUrl, rapidViewId, config) => {
+  if (!config) {
+    throw new Error('JIRA configuration is required');
+  }
+  
   try {
     const params = new URLSearchParams({ returnDefaultBoard: 'false', rapidViewId });
     const url = makeApiUrl(baseUrl, JIRA_API_ENDPOINTS.BOARD_CONFIG, params);
@@ -167,7 +167,11 @@ export const fetchBoardConfig = async (baseUrl, rapidViewId, config = null) => {
   }
 };
 
-export const fetchEditModelConfig = async (baseUrl, rapidViewId, config = null) => {
+export const fetchEditModelConfig = async (baseUrl, rapidViewId, config) => {
+  if (!config) {
+    throw new Error('JIRA configuration is required');
+  }
+  
   try {
     const params = new URLSearchParams({ rapidViewId });
     const url = makeApiUrl(baseUrl, JIRA_API_ENDPOINTS.EDIT_MODEL_CONFIG, params);
@@ -185,8 +189,12 @@ export const fetchCFDData = async (
   rapidViewId,
   activeSwimlanes,
   filters = [],
-  config = null
+  config
 ) => {
+  if (!config) {
+    throw new Error('JIRA configuration is required');
+  }
+  
   try {
     const additionalParams = getCFDParams(boardConfig, activeSwimlanes);
     const params = new URLSearchParams(additionalParams);
@@ -205,7 +213,11 @@ export const fetchCFDData = async (
 };
 
 // New function to fetch available boards
-export const fetchBoards = async (baseUrl, config = null) => {
+export const fetchBoards = async (baseUrl, config) => {
+  if (!config) {
+    throw new Error('JIRA configuration is required');
+  }
+  
   try {
     const url = makeApiUrl(baseUrl, JIRA_API_ENDPOINTS.BOARDS);
     const response = await makeAuthenticatedRequest(url, config);
@@ -217,7 +229,11 @@ export const fetchBoards = async (baseUrl, config = null) => {
 };
 
 // New function to fetch projects
-export const fetchProjects = async (baseUrl, config = null) => {
+export const fetchProjects = async (baseUrl, config) => {
+  if (!config) {
+    throw new Error('JIRA configuration is required');
+  }
+  
   // Try different API endpoints for JIRA Server compatibility
   const endpoints = [
     '/rest/api/3/project',
@@ -248,7 +264,11 @@ export const fetchProjects = async (baseUrl, config = null) => {
 };
 
 // New function to fetch boards for specific project
-export const fetchProjectBoards = async (baseUrl, projectKey, config = null) => {
+export const fetchProjectBoards = async (baseUrl, projectKey, config) => {
+  if (!config) {
+    throw new Error('JIRA configuration is required');
+  }
+  
   // Try different API endpoints for JIRA Server compatibility
   const endpoints = [
     JIRA_API_ENDPOINTS.BOARDS, // /rest/agile/1.0/board
