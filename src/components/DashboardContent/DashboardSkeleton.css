@@ -1,0 +1,36 @@
+/**
+ * DashboardSkeleton — стили скелетона дашборда (вкладки + область графика).
+ */
+
+.dashboard-skeleton-wrap {
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.dashboard-skeleton-tabs {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 12px 16px 12px 16px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+.dashboard-skeleton-tab {
+  flex-shrink: 0;
+}
+
+.dashboard-skeleton-chart {
+  padding: 24px 24px 16px;
+}
+
+.dashboard-skeleton-title {
+  margin-bottom: 16px;
+}
+
+.dashboard-skeleton-chart-area {
+  width: 100%;
+}

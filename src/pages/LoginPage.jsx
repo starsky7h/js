@@ -17,7 +17,6 @@ import {
   TextField,
   Button,
   Typography,
-  Alert,
   Link,
   Paper,
   CircularProgress,
@@ -25,6 +24,8 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import apiClient from '../services/apiClient';
 import { APP_ROUTES } from '../config/constants';
+import AppAlert from '../components/AppAlert';
+import { resolveError } from '../utils/errorResolver';
 
 function LoginPage() {
   const navigate = useNavigate();
@@ -69,9 +70,7 @@ function LoginPage() {
       console.log('No project and board, redirecting to setup page');
       navigate(APP_ROUTES.SETUP, { replace: true });
     } catch (err) {
-      // Display error message
-      const errorMessage = err.message || 'Ошибка входа. Проверьте учетные данные.';
-      setError(errorMessage);
+      setError(err);
     } finally {
       setIsLoading(false);
     }
@@ -106,9 +105,11 @@ function LoginPage() {
           </Typography>
 
           {error && (
-            <Alert severity="error" sx={{ width: '100%', mb: 2 }} onClose={() => setError(null)}>
-              {error}
-            </Alert>
+            <AppAlert
+              {...resolveError(error)}
+              onClose={() => setError(null)}
+              sx={{ width: '100%', mb: 2 }}
+            />
           )}
 
           <Box component="form" onSubmit={handleSubmit} sx={{ width: '100%' }}>

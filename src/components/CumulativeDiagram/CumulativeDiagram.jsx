@@ -1,5 +1,10 @@
 /* eslint-disable react/no-this-in-sfc */
-import React, { useState, useEffect } from 'react';
+/**
+ * CumulativeDiagram — CFD (Cumulative Flow Diagram).
+ * Requirements: performance — chartData, timeframeDates and options are memoized;
+ * handleChartClick is stable via useCallback.
+ */
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Highcharts from 'highcharts';
 import HighchartsReact from 'highcharts-react-official';
 import { schemePaired } from 'd3-scale-chromatic';
@@ -16,6 +21,16 @@ const formatDate = (timestamp) => {
   return `${day}.${month}.${year}`;
 };
 
+function generateDateSeries(start, end) {
+  const dates = [];
+  const currentDate = new Date(start);
+  while (currentDate <= end) {
+    dates.push(new Date(currentDate));
+    currentDate.setDate(currentDate.getDate() + 1);
+  }
+  return dates;
+}
+
 function CumulativeDiagram() {
   const [colors, setColors] = useState([]);
   const [selectedDateDetails, setSelectedDateDetails] = useState(null);
@@ -27,13 +42,13 @@ function CumulativeDiagram() {
 
   const displayedTasks = tasks;
 
-  const handleChartClick = (data) => {
+  const handleChartClick = useCallback((data) => {
     if (data && data.tasksDetails) {
       const date = new Date(data.date);
       const { tasksDetails } = data;
       setSelectedDateDetails({ date, tasksDetails });
     }
-  };
+  }, []);
 
   useEffect(() => {
     const generatedColors = cfdData.columns.map(
@@ -42,27 +57,13 @@ function CumulativeDiagram() {
     setColors(generatedColors);
   }, [cfdData.columns]);
 
-  const generateDateSeries = (start, end) => {
-    const dates = [];
-    const currentDate = new Date(start);
-
-    while (currentDate <= end) {
-      dates.push(new Date(currentDate));
-      currentDate.setDate(currentDate.getDate() + 1); // увеличиваем на день
-    }
-
-    return dates;
-  };
-
-  const findEarliestStartDate = () => {
-    let earliest = null;
+  const earliestStartDate = useMemo(() => {
     const oneYearAgo = new Date();
     oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
-
     if (!displayedTasks || Object.keys(displayedTasks).length === 0) {
       return oneYearAgo;
     }
-
+    let earliest = null;
     Object.values(displayedTasks).forEach((task) => {
       Object.values(task.starts).forEach((phaseStarts) => {
         phaseStarts.forEach((startTimestamp) => {
@@ -73,25 +74,29 @@ function CumulativeDiagram() {
         });
       });
     });
-
     if (!earliest) {
       throw new Error('Начальная дата (startdate) отсутствует во всех задачах');
     }
-
     return earliest;
-  };
+  }, [displayedTasks]);
 
-  const earliestStartDate = findEarliestStartDate();
-  const adjustedTimeframeFrom =
-    new Date(timeframeFrom) > earliestStartDate ? new Date(timeframeFrom) : earliestStartDate;
-  const timeframeDates = generateDateSeries(adjustedTimeframeFrom, new Date(timeframeTo));
+  const adjustedTimeframeFrom = useMemo(
+    () =>
+      new Date(timeframeFrom) > earliestStartDate ? new Date(timeframeFrom) : earliestStartDate,
+    [timeframeFrom, earliestStartDate]
+  );
 
-  const generateChartData = () => {
-    const chartData = timeframeDates.map((date) => {
+  const timeframeDates = useMemo(
+    () => generateDateSeries(adjustedTimeframeFrom, new Date(timeframeTo)),
+    [adjustedTimeframeFrom, timeframeTo]
+  );
+
+  const chartData = useMemo(() => {
+    const toDate = new Date(timeframeTo);
+    return timeframeDates.map((date) => {
       const dataPoint = { date: date.getTime(), tasksDetails: {} };
 
       cfdData.columns.forEach((column, columnIndex) => {
-        // Инициализация счетчика задач для каждой колонки
         dataPoint[column.name] = 0;
         dataPoint.tasksDetails[column.name] = [];
 
@@ -108,11 +113,10 @@ function CumulativeDiagram() {
                   ? new Date(parseInt(phaseEnds[timestampIndex], 10))
                   : new Date();
 
-              // Изменяем логику для последней колонки в зависимости от resetLastColumnCount
               if (columnIndex === cfdData.columns.length - 1 && resetLastColumnCount) {
                 if (
                   startDate >= adjustedTimeframeFrom &&
-                  startDate <= new Date(timeframeTo) &&
+                  startDate <= toDate &&
                   date >= startDate &&
                   date <= endDate
                 ) {
@@ -130,13 +134,16 @@ function CumulativeDiagram() {
 
       return dataPoint;
     });
+  }, [
+    timeframeDates,
+    displayedTasks,
+    cfdData.columns,
+    adjustedTimeframeFrom,
+    timeframeTo,
+    resetLastColumnCount,
+  ]);
 
-    return chartData;
-  };
-
-  const chartData = generateChartData();
-
-  const options = {
+  const options = useMemo(() => ({
     chart: {
       type: 'area',
       zoomType: 'x',
@@ -144,15 +151,15 @@ function CumulativeDiagram() {
         click(event) {
           const xValue = this.xAxis[0].toValue(event.chartX);
           const clickedDate = new Date(xValue);
-          const closestDataPoint = chartData.reduce((prev, curr) =>
-            Math.abs(curr.date - clickedDate) < Math.abs(prev.date - clickedDate) ? curr : prev
-          );
-
-          const tasksDetails = closestDataPoint ? closestDataPoint.tasksDetails : null;
-
+          const closestDataPoint = chartData.length
+            ? chartData.reduce((prev, curr) =>
+                Math.abs(curr.date - clickedDate) < Math.abs(prev.date - clickedDate) ? curr : prev
+              )
+            : null;
+          if (!closestDataPoint) return;
           handleChartClick({
             date: new Date(closestDataPoint.date),
-            tasksDetails,
+            tasksDetails: closestDataPoint.tasksDetails,
           });
         },
       },
@@ -246,7 +253,7 @@ function CumulativeDiagram() {
     credits: {
       enabled: false,
     },
-  };
+  }), [chartData, colors, cfdData.columns, handleChartClick]);
 
   return (
     <>

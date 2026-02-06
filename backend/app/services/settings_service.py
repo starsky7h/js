@@ -137,43 +137,22 @@ class SettingsService:
     async def get_settings(self, user_id: str) -> Optional[JiraSettings]:
         """
         Get Jira settings for a user with decrypted secrets.
-
+        
         Args:
             user_id: User UUID
-
+            
         Returns:
             JiraSettings object with decrypted secrets, or None if not found
         """
-        # #region agent log
-        try:
-            _log = lambda d: open(r"c:\Users\starsky7h\Desktop\Прочее\jira-metrics-plugin-main\.cursor\debug.log", "a", encoding="utf-8").write(__import__("json").dumps({"sessionId": "debug-session", "hypothesisId": "H3", "location": "settings_service.get_settings:entry", "message": "get_settings called", "data": {"user_id": str(user_id)}, "timestamp": __import__("time").time() * 1000}) + "\n")
-            _log({"user_id": user_id})
-        except Exception:
-            pass
-        # #endregion
         settings = await self.settings_repo.get_by_user_id(user_id)
 
         if settings is None:
             return None
-
-        # #region agent log
-        try:
-            _et = getattr(settings, "encrypted_token", None)
-            open(r"c:\Users\starsky7h\Desktop\Прочее\jira-metrics-plugin-main\.cursor\debug.log", "a", encoding="utf-8").write(__import__("json").dumps({"sessionId": "debug-session", "hypothesisId": "H1", "location": "settings_service.get_settings:before_decrypt", "message": "settings loaded", "data": {"settings_id": str(settings.id), "jira_type": settings.jira_type, "encrypted_token_len": len(_et) if _et else 0}, "timestamp": __import__("time").time() * 1000}) + "\n")
-        except Exception:
-            pass
-        # #endregion
         # Decrypt secrets before returning; migrate legacy plain-text secrets on first read
         try:
             result = self._decrypt_settings(settings)
             return result
         except ValueError as e:
-            # #region agent log
-            try:
-                open(r"c:\Users\starsky7h\Desktop\Прочее\jira-metrics-plugin-main\.cursor\debug.log", "a", encoding="utf-8").write(__import__("json").dumps({"sessionId": "debug-session", "runId": "post-fix", "hypothesisId": "H4", "location": "settings_service.get_settings:value_error", "message": "ValueError in get_settings", "data": {"exception_type": type(e).__name__, "exception_msg": str(e)[:200]}, "timestamp": __import__("time").time() * 1000}) + "\n")
-            except Exception:
-                pass
-            # #endregion
             if "decrypt" not in str(e).lower():
                 raise
             # Migrate legacy unencrypted password/token: re-encrypt and update row

@@ -1,6 +1,8 @@
 export const APP_ROUTES = {
   SETUP: '/setup',
   MAIN: '/',
+  REPORTS: '/reports',
+  SETTINGS: '/settings',
   BOARD_SELECT: '/board-select'
 };
 

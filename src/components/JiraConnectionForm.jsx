@@ -1,8 +1,6 @@
 /**
- * Requirements:
- * - Validate JIRA connection inputs before any request.
- * - Surface connection errors in the UI with user-friendly messages.
- * - Keep connection state (loading/testing) consistent for all outcomes.
+ * JiraConnectionForm — форма подключения к JIRA.
+ * Requirements: Validate inputs; surface errors via AppAlert + resolveError.
  */
 import React, { useState } from 'react';
 import {
@@ -14,7 +12,6 @@ import {
   Radio,
   RadioGroup,
   Typography,
-  Alert,
   Card,
   CardContent,
   Grid,
@@ -25,6 +22,8 @@ import {
 import { Cloud, Storage } from '@mui/icons-material';
 import { fetchBoards } from '../services/jiraAPI';
 import { storageService } from '../services/storageService';
+import AppAlert from './AppAlert';
+import { resolveError } from '../utils/errorResolver';
 
 const JiraConnectionForm = function JiraConnectionForm({ onConnectionSuccess, onError }) {
   const [formData, setFormData] = useState({
@@ -49,25 +48,21 @@ const JiraConnectionForm = function JiraConnectionForm({ onConnectionSuccess, on
 
   const validateForm = () => {
     if (!formData.baseUrl) {
-      setError('JIRA URL is required');
+      setError({ code: 'JIRA_URL_REQUIRED' });
       return false;
     }
-    
     if (!formData.username) {
-      setError('Username/Email is required');
+      setError({ code: 'USERNAME_REQUIRED' });
       return false;
     }
-    
     if (formData.serverType === 'cloud' && !formData.apiToken) {
-      setError('API Token is required for JIRA Cloud');
+      setError({ code: 'API_TOKEN_REQUIRED' });
       return false;
     }
-    
     if (formData.serverType === 'server' && !formData.password) {
-      setError('Password is required for JIRA Server');
+      setError({ code: 'PASSWORD_REQUIRED' });
       return false;
     }
-    
     return true;
   };
 
@@ -84,7 +79,7 @@ const JiraConnectionForm = function JiraConnectionForm({ onConnectionSuccess, on
       setTesting(false);
       return true;
     } catch (err) {
-      setError(err.message || 'Connection test failed');
+      setError(err);
       setTesting(false);
       return false;
     }
@@ -106,7 +101,7 @@ const JiraConnectionForm = function JiraConnectionForm({ onConnectionSuccess, on
         onConnectionSuccess(formData);
       }
     } catch (err) {
-      setError(err.message || 'Connection failed');
+      setError(err);
     } finally {
       setLoading(false);
       setTesting(false);
@@ -127,9 +122,11 @@ const JiraConnectionForm = function JiraConnectionForm({ onConnectionSuccess, on
         </Typography>
 
         {error && (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            {error}
-          </Alert>
+          <AppAlert
+            {...resolveError(error)}
+            onClose={() => setError('')}
+            sx={{ mb: 2 }}
+          />
         )}
 
         <form onSubmit={handleSubmit}>

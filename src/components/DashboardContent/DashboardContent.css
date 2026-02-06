@@ -1,0 +1,115 @@
+/**
+ * DashboardContent — стили дашборда и переключателя вкладок отчётов.
+ * Референс: горизонтальные вкладки в uppercase, активная — синий текст и нижняя граница.
+ */
+
+.dashboard-report-wrap {
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.dashboard-tabs-bar {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  background: #fff;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+  min-height: 48px;
+  padding: 0 8px 0 0;
+}
+
+.dashboard-tabs-bar .MuiTabs-root {
+  min-height: 48px;
+}
+
+.dashboard-tabs-bar .MuiTabs-flexContainer {
+  gap: 0;
+}
+
+.dashboard-tabs-bar .MuiTab-root {
+  min-height: 48px;
+  padding: 12px 16px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(0, 0, 0, 0.5);
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.dashboard-tabs-bar .MuiTab-root:hover {
+  color: rgba(0, 0, 0, 0.7);
+}
+
+.dashboard-tabs-bar .MuiTab-root.Mui-selected {
+  color: #1976d2;
+}
+
+.dashboard-tabs-bar .MuiTabs-indicator {
+  background-color: #1976d2;
+  height: 3px;
+}
+
+.dashboard-chart-area {
+  background: #fff;
+  padding: 24px 24px 16px;
+}
+
+.dashboard-chart-title {
+  font-size: 1.125rem;
+  font-weight: 500;
+  color: rgba(0, 0, 0, 0.87);
+  margin-bottom: 16px;
+}
+
+.reports-top-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 0;
+  padding-bottom: 8px;
+}
+
+.reports-top-bar .project-dropdown,
+.reports-top-bar .board-dropdown {
+  width: 280px;
+}
+
+.reports-top-bar .project-dropdown .MuiOutlinedInput-root {
+  background: #fff;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.reports-top-bar .project-dropdown .MuiOutlinedInput-notchedOutline {
+  border-color: rgba(0, 0, 0, 0.23);
+}
+
+.reports-top-bar .project-dropdown .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline {
+  border-color: rgba(0, 0, 0, 0.4);
+}
+
+.reports-top-bar .project-dropdown .MuiInputBase-input {
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.reports-top-bar .board-dropdown .MuiOutlinedInput-root {
+  background: #fff;
+  border-radius: 4px;
+}
+
+.reports-top-bar .board-dropdown .MuiOutlinedInput-notchedOutline {
+  border-color: rgba(0, 0, 0, 0.23);
+}
+
+.reports-top-bar .board-dropdown .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline {
+  border-color: rgba(0, 0, 0, 0.4);
+}
+
+.reports-top-bar .board-dropdown .MuiInputBase-input {
+  font-size: 0.9375rem;
+}

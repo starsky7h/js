@@ -8,7 +8,6 @@ import {
   Grid,
   TextField,
   InputAdornment,
-  Alert,
   Chip,
   CircularProgress,
   Pagination
@@ -16,8 +15,10 @@ import {
 import { Search, Business } from '@mui/icons-material';
 import { fetchProjects } from '../services/jiraAPI';
 import { logger } from '../utils/logger';
+import AppAlert from './AppAlert';
+import { resolveError, resolveByCode } from '../utils/errorResolver';
 
-const ProjectSelector = function ProjectSelector({ jiraConfig, onProjectSelected, onError }) {
+const ProjectSelector = function ProjectSelector({ jiraConfig, onProjectSelected, onError, floatingAlerts }) {
   const [projects, setProjects] = useState([]);
   const [filteredProjects, setFilteredProjects] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -55,8 +56,8 @@ const ProjectSelector = function ProjectSelector({ jiraConfig, onProjectSelected
       setProjects(projectsData);
       setFilteredProjects(projectsData);
     } catch (err) {
-      setError(err.message || 'Failed to load projects');
-      onError?.(err.message);
+      setError(err);
+      onError?.(err);
     } finally {
       setLoading(false);
     }
@@ -149,19 +150,21 @@ const ProjectSelector = function ProjectSelector({ jiraConfig, onProjectSelected
         sx={{ mb: 3 }}
       />
 
-      {error && (
-        <Alert severity="error" sx={{ mb: 3 }}>
-          {error}
-        </Alert>
+      {error && !(floatingAlerts && onError) && (
+        <AppAlert
+          {...resolveError(error)}
+          onClose={() => setError('')}
+          floating={floatingAlerts}
+          sx={{ mb: 3 }}
+        />
       )}
 
       {filteredProjects.length === 0 && !loading && (
-        <Alert severity="info" sx={{ mb: 3 }}>
-          {projects.length === 0 
-            ? 'No projects found. Please check your JIRA permissions.'
-            : 'No projects match your search criteria.'
-          }
-        </Alert>
+        <AppAlert
+          {...resolveByCode(projects.length === 0 ? 'NO_PROJECTS' : 'NO_SEARCH_MATCH')}
+          floating={floatingAlerts}
+          sx={{ mb: 3 }}
+        />
       )}
 
       <Grid container spacing={2} sx={{ mb: 3 }}>

@@ -9,13 +9,13 @@ import {
 
 /**
  * useChartData - Хук для управления данными диаграммы времени выполнения задач.
- * Он обрабатывает исходные данные задач (cfdData) и конфигурацию доски (boardConfig),
- * управляет фильтрами и временным диапазоном для отображения данных,
- * а также поддерживает список выбранных колонок.
+ * Обрабатывает cfdData и boardConfig, управляет фильтрами и временным диапазоном,
+ * поддерживает список выбранных колонок.
+ * Performance: isLoading всегда сбрасывается в false при отсутствии данных (нет «залипания» loading).
  *
- * @param {Object} boardConfig - Конфигурация доски, содержащая настройки фильтров и другую метаинформацию.
- * @param {Object} cfdData - Данные Cumulative Flow Diagram, включая изменения колонок и другие метрики.
- * @param {Function} updateUserFilters - Функция для обновления фильтров пользователя.
+ * @param {Object} boardConfig - Конфигурация доски.
+ * @param {Object} cfdData - Данные CFD (columnChanges, columns).
+ * @param {Function} updateUserFilters - Обновление фильтров пользователя.
  */
 
 export default function useChartData(boardConfig, cfdData, updateUserFilters) {
@@ -155,25 +155,28 @@ export default function useChartData(boardConfig, cfdData, updateUserFilters) {
   }, [cfdData, boardConfig, resolution]);
 
   useEffect(() => {
+    if (!cfdData || !cfdData.columns || cfdData.columns.length === 0) {
+      setIsLoading(false);
+      return;
+    }
+
     setIsLoading(true);
 
-    if (cfdData && cfdData.columns && cfdData.columns.length > 0) {
-      const filteredTasks = prepareFilteredTasks(
-        tasks,
-        cfdData.columns,
-        selectedColumns,
-        timeframeFrom,
-        timeframeTo,
-        filteringMode,
-        completionColumns
-      );
+    const filteredTasks = prepareFilteredTasks(
+      tasks,
+      cfdData.columns,
+      selectedColumns,
+      timeframeFrom,
+      timeframeTo,
+      filteringMode,
+      completionColumns
+    );
 
-      const histogramArray = prepareHistogramArray(filteredTasks, resolution);
+    const histogramArray = prepareHistogramArray(filteredTasks, resolution);
 
-      setDisplayedTasks(filteredTasks);
-      setHistogramData(histogramArray);
-      setIsLoading(false);
-    }
+    setDisplayedTasks(filteredTasks);
+    setHistogramData(histogramArray);
+    setIsLoading(false);
   }, [
     cfdData,
     tasks,

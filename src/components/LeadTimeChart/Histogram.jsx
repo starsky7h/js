@@ -1,18 +1,33 @@
-import React, { useState, useEffect } from 'react';
+/**
+ * Histogram — гистограмма Lead Time (Cycle Time).
+ * Requirements: performance — completeHistogramData and percentiles memoized;
+ * count lookup by leadTime via map O(maxDay) instead of find per day.
+ */
+import React, { useState, useEffect, useMemo } from 'react';
 import { BarChart, CartesianGrid, XAxis, YAxis, Tooltip, Bar, ReferenceLine } from 'recharts';
 import CustomTooltip from './CustomTooltip';
 import { calculateXPercentile } from '../../utils/utils';
 
 function Histogram({ histogramData }) {
-  // Вычисляем максимальное значение дня на основе данных гистограммы
-  const maxDay =
-    histogramData.length > 0 ? Math.max(...histogramData.map((data) => data.leadTime)) : 0;
+  const maxDay = useMemo(
+    () =>
+      histogramData.length > 0 ? Math.max(...histogramData.map((data) => data.leadTime)) : 0,
+    [histogramData]
+  );
 
-  // Создаем полный набор данных гистограммы, включая дни без задач
-  const completeHistogramData = Array.from({ length: maxDay + 1 }, (_, day) => ({
-    days: day + 1,
-    count: histogramData.find((data) => data.leadTime === day + 1)?.count || 0,
-  }));
+  const completeHistogramData = useMemo(() => {
+    const countByDay = new Map();
+    histogramData.forEach((item) => countByDay.set(item.leadTime, item.count));
+    return Array.from({ length: maxDay + 1 }, (_, day) => ({
+      days: day + 1,
+      count: countByDay.get(day + 1) ?? 0,
+    }));
+  }, [histogramData, maxDay]);
+
+  const { percentile95X, percentile50X } = useMemo(() => ({
+    percentile95X: calculateXPercentile(completeHistogramData, 95),
+    percentile50X: calculateXPercentile(completeHistogramData, 50),
+  }), [completeHistogramData]);
 
   const [windowWidth, setWindowWidth] = useState(window.innerWidth);
 
@@ -26,9 +41,6 @@ function Histogram({ histogramData }) {
   }, []);
 
   const chartWidth = windowWidth - 50;
-
-  const percentile95X = calculateXPercentile(completeHistogramData, 95);
-  const percentile50X = calculateXPercentile(completeHistogramData, 50);
 
   return (
     <div>

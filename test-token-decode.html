@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Token Decode</title>
+</head>
+<body>
+    <h1>Test JWT Token Decode</h1>
+    <textarea id="token" rows="5" cols="80" placeholder="Paste your JWT token here"></textarea>
+    <br>
+    <button onclick="decodeToken()">Decode</button>
+    <pre id="result"></pre>
+
+    <script>
+        function decodeToken() {
+            const token = document.getElementById('token').value.trim();
+            const resultEl = document.getElementById('result');
+            
+            try {
+                if (!token) {
+                    resultEl.textContent = 'Error: Token is empty';
+                    return;
+                }
+                
+                const parts = token.split('.');
+                if (parts.length !== 3) {
+                    resultEl.textContent = `Error: Invalid token format (${parts.length} parts instead of 3)`;
+                    return;
+                }
+                
+                const payload = parts[1];
+                const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+                const jsonPayload = decodeURIComponent(
+                    atob(base64)
+                        .split('')
+                        .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+                        .join('')
+                );
+                
+                const decoded = JSON.parse(jsonPayload);
+                
+                const userInfo = {
+                    id: decoded.sub,
+                    email: decoded.email || 'unknown',
+                    username: decoded.email?.split('@')[0] || 'user',
+                    exp: decoded.exp,
+                    type: decoded.type
+                };
+                
+                resultEl.textContent = JSON.stringify(userInfo, null, 2);
+            } catch (error) {
+                resultEl.textContent = `Error: ${error.message}\n${error.stack}`;
+            }
+        }
+        
+        // Auto-fill with your token for testing
+        const testToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJkY2VjY2FiYy1jMWYzLTRmZTktYWMxMS0zNTg3MTQyNGFkMjUiLCJleHAiOjE3NzAzMDI5MjQsInR5cGUiOiJhY2Nlc3MiLCJlbWFpbCI6ImFkbWluQG1haWwucnUifQ.RzAmjMOXS7BjOa9xMh0APyRE5NqnA_78_4WdDlieZgw";
+        document.getElementById('token').value = testToken;
+        decodeToken();
+    </script>
+</body>
+</html>

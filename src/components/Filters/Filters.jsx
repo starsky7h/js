@@ -4,7 +4,7 @@ import { useGlobalSettings } from '../../contexts/GlobalSettingsContext';
 import { useJiraDataContext } from '../../contexts/JiraDataContext';
 import { useChartDataContext } from '../../contexts/ChartDataContext';
 import Resolution from './Resolution';
-import TimeframePicker from './TimeframePicker';
+import DateRangePicker from './DateRangePicker';
 import SelectColumns from './SelectColumns';
 import SelectSwimlanes from './SelectSwimlanes';
 import FilterButton from './FilterButton';
@@ -63,7 +63,7 @@ function Filters({
         {showResolution && <Resolution setResolution={setResolution} resolution={resolution} />}
 
         {showTimeframe && (
-          <TimeframePicker
+          <DateRangePicker
             timeframeFrom={timeframeFrom}
             setTimeframeFrom={setTimeframeFrom}
             timeframeTo={timeframeTo}

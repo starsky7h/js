@@ -9,7 +9,9 @@ import ProtectedRoute from './components/ProtectedRoute';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import SetupPage from './pages/SetupPage';
-import MainPage from './pages/MainPage';
+import MainLayout from './components/MainLayout';
+import ReportsSection from './pages/ReportsSection';
+import SettingsSection from './pages/SettingsSection';
 import { APP_ROUTES } from './config/constants';
 import { storageService } from './services/storageService';
 import { logger } from './utils/logger';
@@ -21,6 +23,9 @@ import './styles/App.css';
 const theme = createTheme({
   palette: {
     mode: 'light',
+  },
+  typography: {
+    fontFamily: '"Roboto", "Helvetica", "Arial", sans-serif',
   },
 });
 
@@ -132,10 +137,10 @@ function App() {
     };
   }, []);
 
-  // Re-check configuration when navigating to main page
+  // Re-check configuration when navigating to main/reports
   useEffect(() => {
-    if (location.pathname === APP_ROUTES.MAIN) {
-      logger.info('Navigating to main page - rechecking configuration');
+    if (location.pathname === APP_ROUTES.MAIN || location.pathname === APP_ROUTES.REPORTS) {
+      logger.info('Navigating to main/reports - rechecking configuration');
       checkConfiguration();
     }
   }, [location.pathname]);
@@ -159,8 +164,8 @@ function App() {
               </ProtectedRoute>
             } 
           />
-          <Route 
-            path={APP_ROUTES.MAIN} 
+          <Route
+            path={APP_ROUTES.MAIN}
             element={
               <ProtectedRoute>
                 {isCheckingConfig ? (
@@ -170,15 +175,19 @@ function App() {
                 ) : isConfigured ? (
                   <GlobalSettingsProvider>
                     <JiraDataProvider>
-                      <MainPage />
+                      <MainLayout />
                     </JiraDataProvider>
                   </GlobalSettingsProvider>
                 ) : (
                   <Navigate to={APP_ROUTES.SETUP} replace />
                 )}
               </ProtectedRoute>
-            } 
-          />
+            }
+          >
+            <Route index element={<Navigate to={APP_ROUTES.REPORTS} replace />} />
+            <Route path="reports" element={<ReportsSection />} />
+            <Route path="settings" element={<SettingsSection />} />
+          </Route>
           <Route 
             path="*" 
             element={

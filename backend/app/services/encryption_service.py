@@ -70,24 +70,16 @@ class EncryptionService:
     def decrypt_secret(self, encrypted_secret: str) -> str:
         """
         Decrypt an encrypted secret string.
-
+        
         Args:
             encrypted_secret: Encrypted secret string
-
+            
         Returns:
             Decrypted plain text secret
-
+            
         Raises:
             ValueError: If decryption fails (invalid key or corrupted data)
         """
-        # #region agent log
-        try:
-            _key = getattr(settings, "encryption_key", None)
-            _key_len = len(_key) if _key else 0
-            open(r"c:\Users\starsky7h\Desktop\Прочее\jira-metrics-plugin-main\.cursor\debug.log", "a", encoding="utf-8").write(__import__("json").dumps({"sessionId": "debug-session", "hypothesisId": "H2", "location": "encryption_service.decrypt_secret:entry", "message": "decrypt_secret called", "data": {"encrypted_len": len(encrypted_secret) if encrypted_secret else 0, "encryption_key_len": _key_len}, "timestamp": __import__("time").time() * 1000}) + "\n")
-        except Exception:
-            pass
-        # #endregion
         if not encrypted_secret:
             return ""
 
@@ -97,12 +89,6 @@ class EncryptionService:
             decrypted_bytes = self.fernet.decrypt(encrypted_bytes)
             return decrypted_bytes.decode()
         except Exception as e:
-            # #region agent log
-            try:
-                open(r"c:\Users\starsky7h\Desktop\Прочее\jira-metrics-plugin-main\.cursor\debug.log", "a", encoding="utf-8").write(__import__("json").dumps({"sessionId": "debug-session", "hypothesisId": "H5", "location": "encryption_service.decrypt_secret:exception", "message": "decrypt exception", "data": {"exception_type": type(e).__name__, "exception_msg": str(e)[:300]}, "timestamp": __import__("time").time() * 1000}) + "\n")
-            except Exception:
-                pass
-            # #endregion
             # Raise error instead of returning empty string
             error_msg = f"Failed to decrypt secret: {str(e)}. The encryption key may have changed or data is corrupted."
             print(f"ERROR: {error_msg}")

@@ -16,7 +16,6 @@ import {
   TextField,
   Button,
   Typography,
-  Alert,
   Link,
   Paper,
   CircularProgress,
@@ -24,6 +23,8 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import apiClient from '../services/apiClient';
 import { APP_ROUTES } from '../config/constants';
+import AppAlert from '../components/AppAlert';
+import { resolveError } from '../utils/errorResolver';
 
 function RegisterPage() {
   const navigate = useNavigate();
@@ -61,8 +62,7 @@ function RegisterPage() {
 
       navigate(APP_ROUTES.SETUP, { replace: true });
     } catch (err) {
-      const errorMessage = err.message || 'Ошибка регистрации. Попробуйте другой email или пароль.';
-      setError(errorMessage);
+      setError(err);
     } finally {
       setIsLoading(false);
     }
@@ -97,9 +97,11 @@ function RegisterPage() {
           </Typography>
 
           {error && (
-            <Alert severity="error" sx={{ width: '100%', mb: 2 }} onClose={() => setError(null)}>
-              {error}
-            </Alert>
+            <AppAlert
+              {...resolveError(error)}
+              onClose={() => setError(null)}
+              sx={{ width: '100%', mb: 2 }}
+            />
           )}
 
           <Box component="form" onSubmit={handleSubmit} sx={{ width: '100%' }}>

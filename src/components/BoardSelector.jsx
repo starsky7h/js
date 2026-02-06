@@ -8,15 +8,16 @@ import {
   Grid,
   TextField,
   InputAdornment,
-  Alert,
   Chip,
   CircularProgress,
   Pagination
 } from '@mui/material';
 import { Search, Dashboard } from '@mui/icons-material';
 import { fetchProjectBoards } from '../services/jiraAPI';
+import AppAlert from './AppAlert';
+import { resolveError, resolveByCode } from '../utils/errorResolver';
 
-const BoardSelector = function BoardSelector({ jiraConfig, project, onBoardSelected, onError }) {
+const BoardSelector = function BoardSelector({ jiraConfig, project, onBoardSelected, onError, floatingAlerts }) {
   const [boards, setBoards] = useState([]);
   const [filteredBoards, setFilteredBoards] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -42,8 +43,8 @@ const BoardSelector = function BoardSelector({ jiraConfig, project, onBoardSelec
         setFilteredBoards([]);
       }
     } catch (err) {
-      setError(err.message || 'Failed to load boards');
-      onError?.(err.message);
+      setError(err);
+      onError?.(err);
     } finally {
       setLoading(false);
     }
@@ -136,19 +137,21 @@ const BoardSelector = function BoardSelector({ jiraConfig, project, onBoardSelec
         sx={{ mb: 3 }}
       />
 
-      {error && (
-        <Alert severity="error" sx={{ mb: 3 }}>
-          {error}
-        </Alert>
+      {error && !(floatingAlerts && onError) && (
+        <AppAlert
+          {...resolveError(error)}
+          onClose={() => setError('')}
+          floating={floatingAlerts}
+          sx={{ mb: 3 }}
+        />
       )}
 
       {filteredBoards.length === 0 && !loading && (
-        <Alert severity="info" sx={{ mb: 3 }}>
-          {boards.length === 0 
-            ? 'No boards found for this project. Please check if the project has any boards configured.'
-            : 'No boards match your search criteria.'
-          }
-        </Alert>
+        <AppAlert
+          {...resolveByCode(boards.length === 0 ? 'NO_BOARDS' : 'NO_SEARCH_MATCH')}
+          floating={floatingAlerts}
+          sx={{ mb: 3 }}
+        />
       )}
 
       <Grid container spacing={2} sx={{ mb: 3 }}>

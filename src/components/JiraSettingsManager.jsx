@@ -1,17 +1,12 @@
 /**
- * JIRA Settings Manager Component
- * 
- * Manages JIRA settings with backend integration.
- * Provides save, load, and delete functionality for JIRA configurations.
- * 
- * Requirements: 4.1, 4.2, 5.1, 5.3, 6.1, 7.1
+ * JIRA Settings Manager — сохранение/загрузка/удаление настроек JIRA.
+ * Requirements: AppAlert + resolveError/resolveByCode for notifications.
  */
 
 import React, { useState, useEffect } from 'react';
 import {
   Box,
   Button,
-  Alert,
   CircularProgress,
   Dialog,
   DialogTitle,
@@ -24,6 +19,8 @@ import {
 import { Save, CloudDownload, Delete, CloudOff } from '@mui/icons-material';
 import apiClient from '../services/apiClient';
 import { useAuth } from '../contexts/AuthContext';
+import AppAlert from './AppAlert';
+import { resolveError, resolveByCode } from '../utils/errorResolver';
 
 /**
  * JiraSettingsManager Component
@@ -84,13 +81,11 @@ function JiraSettingsManager({ currentSettings, onSettingsLoaded, hasChanges = f
         console.log('No saved settings found - this is normal for new users');
         setSavedSettings(null);
       } else if (err.name === 'UnauthorizedError') {
-        // Token expired, logout
-        setError('Сессия истекла. Пожалуйста, войдите снова.');
+        setError(err);
         setTimeout(() => logout(), 2000);
       } else {
-        // Only show error for unexpected errors
         console.error('Error loading settings:', err);
-        setError('Ошибка загрузки настроек: ' + (err.message || 'Неизвестная ошибка'));
+        setError(err);
       }
     } finally {
       setIsLoading(false);
@@ -109,9 +104,8 @@ function JiraSettingsManager({ currentSettings, onSettingsLoaded, hasChanges = f
     setError(null);
     setSuccess(null);
 
-    // Validate settings
     if (!currentSettings.baseUrl || !currentSettings.username) {
-      setError('Заполните все обязательные поля');
+      setError({ code: 'VALIDATION_REQUIRED' });
       setIsSaving(false);
       return;
     }
@@ -125,7 +119,7 @@ function JiraSettingsManager({ currentSettings, onSettingsLoaded, hasChanges = f
       // Add type-specific fields
       if (settingsData.jira_type === 'cloud') {
         if (!currentSettings.apiToken) {
-          setError('API Token обязателен для JIRA Cloud');
+          setError({ code: 'API_TOKEN_REQUIRED' });
           setIsSaving(false);
           return;
         }
@@ -133,7 +127,7 @@ function JiraSettingsManager({ currentSettings, onSettingsLoaded, hasChanges = f
         settingsData.token = currentSettings.apiToken;
       } else {
         if (!currentSettings.password) {
-          setError('Пароль обязателен для JIRA Server');
+          setError({ code: 'PASSWORD_REQUIRED' });
           setIsSaving(false);
           return;
         }
@@ -156,17 +150,17 @@ function JiraSettingsManager({ currentSettings, onSettingsLoaded, hasChanges = f
 
       console.log('Save result:', result);
       setSavedSettings(result);
-      setSuccess('Настройки успешно сохранены');
+      setSuccess('SETTINGS_SAVED');
       
       // Clear success message after 3 seconds
       setTimeout(() => setSuccess(null), 3000);
     } catch (err) {
       console.error('Error saving settings:', err);
       if (err.name === 'UnauthorizedError') {
-        setError('Сессия истекла. Пожалуйста, войдите снова.');
+        setError(err);
         setTimeout(() => logout(), 2000);
       } else {
-        setError(err.message || 'Ошибка сохранения настроек');
+        setError(err);
       }
     } finally {
       setIsSaving(false);
@@ -188,7 +182,7 @@ function JiraSettingsManager({ currentSettings, onSettingsLoaded, hasChanges = f
     try {
       await apiClient.deleteSettings(savedSettings.id);
       setSavedSettings(null);
-      setSuccess('Настройки успешно удалены');
+      setSuccess('SETTINGS_DELETED');
       setDeleteDialogOpen(false);
       
       // Clear form
@@ -205,10 +199,10 @@ function JiraSettingsManager({ currentSettings, onSettingsLoaded, hasChanges = f
       setTimeout(() => setSuccess(null), 3000);
     } catch (err) {
       if (err.name === 'UnauthorizedError') {
-        setError('Сессия истекла. Пожалуйста, войдите снова.');
+        setError(err);
         setTimeout(() => logout(), 2000);
       } else {
-        setError(err.message || 'Ошибка удаления настроек');
+        setError(err);
       }
       setDeleteDialogOpen(false);
     } finally {
@@ -220,15 +214,19 @@ function JiraSettingsManager({ currentSettings, onSettingsLoaded, hasChanges = f
     <Box sx={{ mt: 2, mb: 2 }}>
       {/* Status Messages */}
       {error && (
-        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
-          {error}
-        </Alert>
+        <AppAlert
+          {...resolveError(error)}
+          onClose={() => setError(null)}
+          sx={{ mb: 2 }}
+        />
       )}
 
       {success && (
-        <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSuccess(null)}>
-          {success}
-        </Alert>
+        <AppAlert
+          {...resolveByCode(success)}
+          onClose={() => setSuccess(null)}
+          sx={{ mb: 2 }}
+        />
       )}
 
       {/* Settings Status */}

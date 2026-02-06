@@ -1,3 +1,8 @@
+/**
+ * GlobalSettingsContext — глобальные настройки приложения и фильтров.
+ * ТЗ sidebar-navigation: добавлены activeTab ('reports'|'settings') и isMobileMenuOpen для боковой навигации.
+ * По умолчанию Filtering Mode = Completion, Completion Columns = последний статус (последняя колонка).
+ */
 // contexts/GlobalSettingsContext.jsx
 import { createContext, useContext, useState, useEffect, useMemo } from 'react';
 
@@ -21,7 +26,7 @@ const initialSettings = {
   filters: [],
   activeSwimlanes: [],
   percentileSelections: [30, 50, 70, 85, 95],
-  filteringMode: 'activity',
+  filteringMode: 'completion',
   completionColumns: [],
   dataSourceOrigin: 'server',
 };
@@ -29,6 +34,8 @@ const initialSettings = {
 export const GlobalSettingsProvider = ({ children }) => {
   const [jiraBaseUrl, setJiraBaseUrl] = useState('');
   const [rapidView, setRapidView] = useState('');
+  const [activeTab, setActiveTab] = useState('reports');
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const [dateFormat, setDateFormat] = useState(initialSettings.dateFormat);
   const [selectedTimeframe, setSelectedTimeframe] = useState(initialSettings.selectedTimeframe);
@@ -124,6 +131,18 @@ export const GlobalSettingsProvider = ({ children }) => {
     updateActiveColumns();
   }, [selectedColumns, allColumns]);
 
+  // По умолчанию Completion Columns = последний статус (последняя колонка), когда режим Completion и список пуст
+  useEffect(() => {
+    if (
+      filteringMode === 'completion' &&
+      allColumns?.length > 0 &&
+      (!completionColumns || completionColumns.length === 0)
+    ) {
+      const lastColumnName = allColumns[allColumns.length - 1].name;
+      setCompletionColumns([lastColumnName]);
+    }
+  }, [filteringMode, allColumns, completionColumns]);
+
   const contextValue = useMemo(
     () => ({
       dateFormat,
@@ -158,6 +177,10 @@ export const GlobalSettingsProvider = ({ children }) => {
       setCompletionColumns,
       dataSourceOrigin,
       setDataSourceOrigin,
+      activeTab,
+      setActiveTab,
+      isMobileMenuOpen,
+      setIsMobileMenuOpen,
     }),
     [
       dateFormat,
@@ -192,6 +215,10 @@ export const GlobalSettingsProvider = ({ children }) => {
       setCompletionColumns,
       dataSourceOrigin,
       setDataSourceOrigin,
+      activeTab,
+      setActiveTab,
+      isMobileMenuOpen,
+      setIsMobileMenuOpen,
     ]
   );
 

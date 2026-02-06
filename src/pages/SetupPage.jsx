@@ -1,10 +1,13 @@
+/**
+ * SetupPage — пошаговая настройка JIRA (подключение, проект, доска).
+ * Requirements: Unified error handling via AppAlert + resolveError.
+ */
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Box,
   Container,
   Typography,
-  Alert,
   Button,
   Paper,
   Stepper,
@@ -23,6 +26,8 @@ import { storageService } from '../services/storageService';
 import { useAuth } from '../contexts/AuthContext';
 import apiClient from '../services/apiClient';
 import tokenStorage from '../services/tokenStorage';
+import AppAlert from '../components/AppAlert';
+import { resolveError, resolveByCode } from '../utils/errorResolver';
 
 const SetupPage = ({ onConfigurationComplete }) => {
   const navigate = useNavigate();
@@ -75,7 +80,7 @@ const SetupPage = ({ onConfigurationComplete }) => {
                 // Handle decryption errors
                 if (settingsErr.status === 422) {
                   console.error('Stored credentials are corrupted:', settingsErr);
-                  setError('Сохраненные учетные данные повреждены. Пожалуйста, настройте подключение заново.');
+                  setError(settingsErr);
                   setActiveStep(0);
                   return;
                 }
@@ -136,7 +141,7 @@ const SetupPage = ({ onConfigurationComplete }) => {
             // Handle decryption errors
             if (err.status === 422) {
               console.error('Stored credentials are corrupted:', err);
-              setError('Сохраненные учетные данные повреждены. Пожалуйста, настройте подключение заново.');
+              setError(err);
               setActiveStep(0);
               return;
             }
@@ -174,7 +179,7 @@ const SetupPage = ({ onConfigurationComplete }) => {
     
     if (!token) {
       console.error('No access token found - user may need to login again');
-      setError('Сессия истекла. Пожалуйста, войдите снова.');
+      setError({ code: 'UNAUTHORIZED' });
       setTimeout(() => {
         logout();
         navigate('/login');
@@ -210,7 +215,7 @@ const SetupPage = ({ onConfigurationComplete }) => {
       
       // Handle authentication errors
       if (err.name === 'UnauthorizedError') {
-        setError('Сессия истекла. Пожалуйста, войдите снова.');
+        setError(err);
         setTimeout(() => {
           logout();
           navigate('/login');
@@ -360,9 +365,10 @@ const SetupPage = ({ onConfigurationComplete }) => {
 
             {/* Show settings status */}
             {savedSettings && (
-              <Alert severity="success" sx={{ mt: 2, mb: 2 }}>
-                Настройки JIRA сохранены на сервере
-              </Alert>
+              <AppAlert
+                {...resolveByCode('JIRA_SETTINGS_SAVED')}
+                sx={{ mt: 2, mb: 2 }}
+              />
             )}
             
             <Box sx={{ display: 'flex', gap: 2, justifyContent: 'center', mt: 3 }}>
@@ -418,9 +424,11 @@ const SetupPage = ({ onConfigurationComplete }) => {
         </Typography>
 
         {error && (
-          <Alert severity="error" sx={{ mb: 3 }}>
-            {error}
-          </Alert>
+          <AppAlert
+            {...resolveError(error)}
+            onClose={() => setError('')}
+            sx={{ mb: 3 }}
+          />
         )}
 
         <Stepper activeStep={activeStep} sx={{ mb: 4 }}>
