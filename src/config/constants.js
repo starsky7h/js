@@ -1,10 +1,12 @@
 export const APP_ROUTES = {
-  SETUP: '/setup',
   MAIN: '/',
   REPORTS: '/reports',
   SETTINGS: '/settings',
-  BOARD_SELECT: '/board-select'
+  BOARD_SELECT: '/board-select',
 };
+
+/** Dispatched when user saves new Jira settings; App should re-check configuration (project/board cleared on backend). */
+export const JIRA_SETTINGS_CHANGED_EVENT = 'jira-settings-changed';
 
 export const JIRA_API_ENDPOINTS = {
   BOARD_CONFIG: '/rest/greenhopper/1.0/xboard/config.json',

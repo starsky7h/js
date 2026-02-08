@@ -1,13 +1,12 @@
 /**
  * CredentialsDisplay — отображение креденшалов JIRA с маскировкой токена/пароля.
  * ТЗ: .kiro/specs/sidebar-navigation (Requirements 4.1, 4.2). Чувствительные данные не отображаются в открытом виде.
+ * Requirements: onOpenForm callback opens settings form (e.g. modal); no navigation to /setup.
  */
 
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Paper, Typography, Box, Button } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
-import { APP_ROUTES } from '../config/constants';
 
 const MASKED_PLACEHOLDER = '••••••••';
 
@@ -17,14 +16,16 @@ function maskSecret(value) {
   return value.slice(0, 2) + '••••••••' + value.slice(-2);
 }
 
-export default function CredentialsDisplay({ settings }) {
-  const navigate = useNavigate();
+export default function CredentialsDisplay({ settings, onOpenForm }) {
+  const handleOpen = () => {
+    if (onOpenForm) onOpenForm();
+  };
 
   if (!settings) {
     return (
       <Paper sx={{ p: 2, mb: 2 }}>
         <Typography color="text.secondary">Подключение к JIRA не настроено.</Typography>
-        <Button startIcon={<EditIcon />} onClick={() => navigate(APP_ROUTES.SETUP)} sx={{ mt: 1 }}>
+        <Button startIcon={<EditIcon />} onClick={handleOpen} sx={{ mt: 1 }}>
           Настроить
         </Button>
       </Paper>
@@ -68,7 +69,7 @@ export default function CredentialsDisplay({ settings }) {
       </Box>
       <Button
         startIcon={<EditIcon />}
-        onClick={() => navigate(APP_ROUTES.SETUP)}
+        onClick={handleOpen}
         sx={{ mt: 2 }}
         variant="outlined"
       >

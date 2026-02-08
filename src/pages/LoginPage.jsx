@@ -51,24 +51,7 @@ function LoginPage() {
 
     try {
       await login(email, password);
-      
-      // Check if user has project and board saved
-      try {
-        const projectBoard = await apiClient.getProjectBoard();
-        if (projectBoard) {
-          // User has project and board - go to main page
-          console.log('Project and board found, redirecting to main page');
-          navigate(APP_ROUTES.MAIN, { replace: true });
-          return;
-        }
-      } catch (err) {
-        console.log('No project and board found:', err.message);
-        // Fall through to setup page
-      }
-      
-      // No project and board - go to setup page
-      console.log('No project and board, redirecting to setup page');
-      navigate(APP_ROUTES.SETUP, { replace: true });
+      navigate(APP_ROUTES.MAIN, { replace: true });
     } catch (err) {
       setError(err);
     } finally {

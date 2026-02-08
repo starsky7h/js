@@ -123,10 +123,9 @@ export function JiraDataProvider({ children }) {
       } catch (error) {
         debugLog('Failed to load backend settings, will use localStorage', error);
         
-        // If credentials are incomplete, user needs to reconfigure
+        // If credentials are incomplete, user can reconfigure in /settings
         if (error.message?.includes('credentials are incomplete')) {
-          debugError('JIRA credentials are incomplete - user needs to reconfigure');
-          // Don't load anything - let the app redirect to setup
+          debugError('JIRA credentials are incomplete - user can reconfigure in /settings');
           return;
         }
         

@@ -8,11 +8,10 @@ import { JiraDataProvider } from './contexts/JiraDataContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
-import SetupPage from './pages/SetupPage';
 import MainLayout from './components/MainLayout';
 import ReportsSection from './pages/ReportsSection';
 import SettingsSection from './pages/SettingsSection';
-import { APP_ROUTES } from './config/constants';
+import { APP_ROUTES, JIRA_SETTINGS_CHANGED_EVENT } from './config/constants';
 import { storageService } from './services/storageService';
 import { logger } from './utils/logger';
 import tokenStorage from './services/tokenStorage';
@@ -30,86 +29,33 @@ const theme = createTheme({
 });
 
 function App() {
-  const [isConfigured, setIsConfigured] = useState(false);
   const [isCheckingConfig, setIsCheckingConfig] = useState(true);
   const location = useLocation();
 
-  // Check configuration from both backend and localStorage
+  // Re-check config when Jira settings change (e.g. after save in /settings).
   const checkConfiguration = async () => {
     setIsCheckingConfig(true);
-    
     try {
-      // Check if we have backend settings
       const token = tokenStorage.getAccessToken();
       if (token) {
         try {
           const backendSettings = await apiClient.getSettings();
           if (backendSettings) {
-            logger.info('Backend settings found', { 
+            logger.info('Backend Jira settings found', {
               jiraUrl: backendSettings.jira_url,
-              jiraType: backendSettings.jira_type 
+              jiraType: backendSettings.jira_type,
             });
-            
-            // Try to load project and board from backend first
-            try {
-              const projectBoard = await apiClient.getProjectBoard();
-              if (projectBoard && projectBoard.project_data && projectBoard.board_data) {
-                logger.info('Backend project and board found - user is fully configured');
-                setIsConfigured(true);
-                setIsCheckingConfig(false);
-                return;
-              }
-            } catch (err) {
-              logger.info('No project and board in backend:', err.message);
-            }
-            
-            // Check localStorage for project/board selections (fallback)
-            const savedConfig = storageService.loadJiraConfig();
-            const hasSelections = savedConfig?.selectedProject && savedConfig?.selectedBoard;
-            
-            if (hasSelections) {
-              logger.info('Backend settings + localStorage selections found - user is configured');
-              setIsConfigured(true);
-            } else {
-              logger.info('Backend settings found but no project/board selections');
-              setIsConfigured(false);
-            }
-            setIsCheckingConfig(false);
-            return;
           }
         } catch (err) {
-          // Handle decryption errors (422)
           if (err.status === 422) {
-            logger.error('Failed to decrypt stored credentials - user needs to reconfigure');
-            // Clear corrupted settings
+            logger.error('Failed to decrypt stored credentials');
             storageService.clearAll();
-            setIsConfigured(false);
-            setIsCheckingConfig(false);
-            return;
           }
-          logger.info('No backend settings found:', err.message);
         }
       }
     } catch (err) {
-      logger.error('Error checking backend configuration:', err);
+      logger.error('Error checking configuration:', err);
     }
-
-    // Check localStorage (for backward compatibility)
-    const savedConfig = storageService.loadJiraConfig();
-    logger.info('No backend settings - checking localStorage', { hasConfig: !!savedConfig });
-    
-    if (savedConfig) {
-      const hasSelections = savedConfig.selectedProject && savedConfig.selectedBoard;
-      setIsConfigured(hasSelections);
-      logger.info('Configuration loaded from localStorage', { 
-        hasSelectedProject: !!savedConfig.selectedProject,
-        hasSelectedBoard: !!savedConfig.selectedBoard
-      });
-    } else {
-      logger.info('No saved configuration found');
-      setIsConfigured(false);
-    }
-    
     setIsCheckingConfig(false);
   };
 
@@ -122,6 +68,11 @@ function App() {
     });
 
     window.addEventListener('click', getOrCreateSessionId);
+    const onJiraSettingsChanged = () => {
+      logger.info('Jira settings changed - rechecking configuration');
+      checkConfiguration();
+    };
+    window.addEventListener(JIRA_SETTINGS_CHANGED_EVENT, onJiraSettingsChanged);
 
     // Migrate localStorage to remove sensitive credentials
     const migrated = storageService.migrateJiraConfig();
@@ -133,6 +84,7 @@ function App() {
 
     return () => {
       window.removeEventListener('click', getOrCreateSessionId);
+      window.removeEventListener(JIRA_SETTINGS_CHANGED_EVENT, onJiraSettingsChanged);
       logger.info('App component unmounted');
     };
   }, []);
@@ -149,21 +101,8 @@ function App() {
     <ThemeProvider theme={theme}>
       <AuthProvider>
         <Routes>
-          {/* Public routes */}
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
-          
-          {/* Protected routes */}
-          <Route 
-            path={APP_ROUTES.SETUP} 
-            element={
-              <ProtectedRoute>
-                <GlobalSettingsProvider>
-                  <SetupPage onConfigurationComplete={checkConfiguration} />
-                </GlobalSettingsProvider>
-              </ProtectedRoute>
-            } 
-          />
           <Route
             path={APP_ROUTES.MAIN}
             element={
@@ -172,14 +111,12 @@ function App() {
                   <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
                     Загрузка...
                   </div>
-                ) : isConfigured ? (
+                ) : (
                   <GlobalSettingsProvider>
                     <JiraDataProvider>
                       <MainLayout />
                     </JiraDataProvider>
                   </GlobalSettingsProvider>
-                ) : (
-                  <Navigate to={APP_ROUTES.SETUP} replace />
                 )}
               </ProtectedRoute>
             }
@@ -188,17 +125,17 @@ function App() {
             <Route path="reports" element={<ReportsSection />} />
             <Route path="settings" element={<SettingsSection />} />
           </Route>
-          <Route 
-            path="*" 
+          <Route
+            path="*"
             element={
               isCheckingConfig ? (
                 <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
                   Загрузка...
                 </div>
               ) : (
-                <Navigate to={isConfigured ? APP_ROUTES.MAIN : APP_ROUTES.SETUP} replace />
+                <Navigate to={APP_ROUTES.MAIN} replace />
               )
-            } 
+            }
           />
         </Routes>
       </AuthProvider>

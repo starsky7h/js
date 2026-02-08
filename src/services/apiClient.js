@@ -413,13 +413,15 @@ class APIClient {
   }
 
   /**
-   * Update existing JIRA settings
-   * @param {number} id - Settings ID
-   * @param {object} settings - Updated settings
+   * Update existing JIRA settings for the current user.
+   * Backend uses PUT /api/settings (user from JWT); id is not used in URL.
+   * @param {number} [id] - Optional settings ID (legacy, ignored)
+   * @param {object} settings - Updated settings (or pass settings as first arg)
    * @returns {Promise<object>} Updated settings
    */
   async updateSettings(id, settings) {
-    const url = `${this.baseURL}/api/settings/${id}`;
+    const payload = typeof id === 'object' && id !== null && settings === undefined ? id : settings;
+    const url = `${this.baseURL}/api/settings`;
 
     const response = await this.makeRequest(url, {
       method: 'PUT',
@@ -427,7 +429,7 @@ class APIClient {
         'Content-Type': 'application/json',
         ...this.getAuthHeaders(),
       },
-      body: JSON.stringify(settings),
+      body: JSON.stringify(payload),
     });
 
     return response;
@@ -502,6 +504,188 @@ class APIClient {
         ...this.getAuthHeaders(),
       },
     });
+  }
+
+  /**
+   * Get Jira boards for current user's settings.
+   * Mirrors direct Jira /rest/agile/1.0/board response shape.
+   *
+   * @returns {Promise<object>} Jira boards payload
+   */
+  async getJiraBoards() {
+    const url = `${this.baseURL}/api/jira/boards`;
+
+    const response = await this.makeRequest(url, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        ...this.getAuthHeaders(),
+      },
+    });
+
+    return response;
+  }
+
+  /**
+   * Get Jira projects for current user's settings.
+   * Response structure is what Jira returns from the first successful endpoint.
+   *
+   * @returns {Promise<object|Array>} Jira projects payload
+   */
+  async getJiraProjects() {
+    const url = `${this.baseURL}/api/jira/projects`;
+
+    const response = await this.makeRequest(url, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        ...this.getAuthHeaders(),
+      },
+    });
+
+    return response;
+  }
+
+  /**
+   * Get Jira boards for specific project.
+   *
+   * @param {string} projectKey - Jira project key or id
+   * @returns {Promise<object>} Jira project boards payload
+   */
+  async getJiraProjectBoards(projectKey) {
+    const url = `${this.baseURL}/api/jira/projects/${encodeURIComponent(projectKey)}/boards`;
+
+    const response = await this.makeRequest(url, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        ...this.getAuthHeaders(),
+      },
+    });
+
+    return response;
+  }
+
+  /**
+   * Get Jira edit model configuration for a given board (rapidViewId).
+   * Response mirrors /rest/greenhopper/1.0/rapidviewconfig/editmodel.json.
+   *
+   * @param {string|number} boardId - Jira board / rapidView id
+   * @returns {Promise<object>} Edit model config payload
+   */
+  async getJiraEditModelConfig(boardId) {
+    const url = `${this.baseURL}/api/jira/boards/${encodeURIComponent(boardId)}/edit-model`;
+
+    const response = await this.makeRequest(url, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        ...this.getAuthHeaders(),
+      },
+    });
+
+    return response;
+  }
+
+  /**
+   * Get Jira board configuration for a given board (rapidViewId).
+   *
+   * @param {string|number} boardId - Jira board / rapidView id
+   * @returns {Promise<object>} Board configuration payload
+   */
+  async getJiraBoardConfig(boardId) {
+    const url = `${this.baseURL}/api/jira/boards/${encodeURIComponent(boardId)}/config`;
+
+    const response = await this.makeRequest(url, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        ...this.getAuthHeaders(),
+      },
+    });
+
+    return response;
+  }
+
+  /**
+   * Get Jira CFD data for a board.
+   * Params mirror existing frontend expectations (swimlane/column/quickFilter ids).
+   *
+   * @param {object} params
+   * @param {string|number} params.boardId
+   * @param {Array<string|number>} params.columnIds
+   * @param {Array<string|number>} params.swimlaneIds
+   * @param {Array<string|number>} [params.quickFilterIds]
+   * @returns {Promise<object>} CFD data payload
+   */
+  async getJiraCFDData({ boardId, columnIds, swimlaneIds, quickFilterIds = [] }) {
+    const searchParams = new URLSearchParams();
+
+    swimlaneIds.forEach((sid) => {
+      searchParams.append('swimlane_id', String(sid));
+    });
+
+    columnIds.forEach((cid) => {
+      searchParams.append('column_id', String(cid));
+    });
+
+    quickFilterIds.forEach((fid) => {
+      searchParams.append('quick_filter_id', String(fid));
+    });
+
+    const query = searchParams.toString();
+    const url = `${this.baseURL}/api/jira/boards/${encodeURIComponent(
+      boardId
+    )}/cfd${query ? `?${query}` : ''}`;
+
+    const response = await this.makeRequest(url, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        ...this.getAuthHeaders(),
+      },
+    });
+
+    return response;
+  }
+
+  /**
+   * Test Jira connection using form data without persisting it.
+   *
+   * @param {object} formData - Raw Jira connection form data
+   * @param {string} formData.baseUrl
+   * @param {string} formData.username
+   * @param {string} formData.apiToken
+   * @param {string} formData.password
+   * @param {('cloud'|'server')} formData.serverType
+   * @returns {Promise<object>} Jira boards payload (same as /rest/agile/1.0/board)
+   */
+  async testJiraConnection(formData) {
+    const isCloud = formData.serverType === 'cloud';
+
+    const payload = {
+      jira_type: formData.serverType,
+      jira_url: formData.baseUrl,
+      // Cloud-specific
+      email: isCloud ? formData.username : null,
+      token: isCloud ? formData.apiToken : null,
+      // Server-specific
+      username: !isCloud ? formData.username : null,
+      password: !isCloud ? formData.password : null,
+    };
+
+    const url = `${this.baseURL}/api/jira/test-connection`;
+
+    const response = await this.makeRequest(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...this.getAuthHeaders(),
+      },
+      body: JSON.stringify(payload),
+    });
+
+    return response;
   }
 }
 

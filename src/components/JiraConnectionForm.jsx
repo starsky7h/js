@@ -1,6 +1,7 @@
 /**
  * JiraConnectionForm — форма подключения к JIRA.
  * Requirements: Validate inputs; surface errors via AppAlert + resolveError.
+ * Optional: initialFormData (prefill for edit mode), submitButtonLabel (e.g. "Сохранить").
  */
 import React, { useState } from 'react';
 import {
@@ -24,19 +25,38 @@ import { fetchBoards } from '../services/jiraAPI';
 import apiClient from '../services/apiClient';
 import { storageService } from '../services/storageService';
 import AppAlert from './AppAlert';
-import { resolveError } from '../utils/errorResolver';
+import { resolveError, resolveByCode } from '../utils/errorResolver';
 
-const JiraConnectionForm = function JiraConnectionForm({ onConnectionSuccess, onError }) {
-  const [formData, setFormData] = useState({
-    baseUrl: '',
-    username: '',
-    apiToken: '',
-    password: '',
-    serverType: 'cloud'
-  });
+const defaultFormData = {
+  baseUrl: '',
+  username: '',
+  apiToken: '',
+  password: '',
+  serverType: 'cloud'
+};
+
+function buildFormDataFromInitial(initial) {
+  if (!initial || typeof initial !== 'object') return defaultFormData;
+  return {
+    baseUrl: initial.baseUrl ?? '',
+    username: initial.username ?? '',
+    apiToken: initial.apiToken ?? '',
+    password: initial.password ?? '',
+    serverType: initial.serverType === 'server' ? 'server' : 'cloud'
+  };
+}
+
+const JiraConnectionForm = function JiraConnectionForm({
+  onConnectionSuccess,
+  onError,
+  initialFormData,
+  submitButtonLabel = 'Connect & Continue'
+}) {
+  const [formData, setFormData] = useState(() => buildFormDataFromInitial(initialFormData));
   
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [testSuccess, setTestSuccess] = useState(false);
   const [testing, setTesting] = useState(false);
 
   const handleInputChange = (field) => (event) => {
@@ -45,6 +65,7 @@ const JiraConnectionForm = function JiraConnectionForm({ onConnectionSuccess, on
       [field]: event.target.value
     }));
     setError('');
+    setTestSuccess(false);
   };
 
   const validateForm = () => {
@@ -69,18 +90,19 @@ const JiraConnectionForm = function JiraConnectionForm({ onConnectionSuccess, on
 
   const testConnection = async () => {
     if (!validateForm()) return;
-    
+
     setTesting(true);
     setError('');
-    
+    setTestSuccess(false);
+
     try {
-      // Test connection with current form data via backend proxy
       await apiClient.testJiraConnection(formData);
-      
+      setTestSuccess(true);
       setTesting(false);
       return true;
     } catch (err) {
       setError(err);
+      setTestSuccess(false);
       setTesting(false);
       return false;
     }
@@ -126,6 +148,13 @@ const JiraConnectionForm = function JiraConnectionForm({ onConnectionSuccess, on
           <AppAlert
             {...resolveError(error)}
             onClose={() => setError('')}
+            sx={{ mb: 2 }}
+          />
+        )}
+        {testSuccess && !error && (
+          <AppAlert
+            {...resolveByCode('CONNECTION_TEST_SUCCESS')}
+            onClose={() => setTestSuccess(false)}
             sx={{ mb: 2 }}
           />
         )}
@@ -249,7 +278,7 @@ const JiraConnectionForm = function JiraConnectionForm({ onConnectionSuccess, on
                   disabled={loading || testing}
                   startIcon={<Cloud />}
                 >
-                  {loading ? 'Connecting...' : 'Connect & Continue'}
+                  {loading ? 'Connecting...' : submitButtonLabel}
                 </Button>
               </Box>
             </Grid>

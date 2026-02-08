@@ -116,6 +116,13 @@ export const ERROR_MESSAGES = {
     description: 'Не удалось проверить подключение',
     label: 'JIRA',
   },
+  CONNECTION_TEST_SUCCESS: {
+    code: 'CONNECTION_TEST_SUCCESS',
+    severity: 'success',
+    title: T_SUCCESS,
+    description: 'Соединение с JIRA установлено',
+    label: 'JIRA',
+  },
   CONNECTION_FAILED: {
     code: 'CONNECTION_FAILED',
     severity: 'error',

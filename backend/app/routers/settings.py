@@ -3,6 +3,8 @@ Requirements:
 - Provide CRUD endpoints for Jira settings tied to the authenticated user.
 - Return 404 when settings are not found for the user.
 - Validate and surface input errors consistently.
+- When user creates or updates Jira settings, clear jira_project_board for that user
+  (project/board selection is tied to the previous Jira connection and becomes invalid).
 """
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -71,11 +73,13 @@ async def get_settings(
 async def create_settings(
     request: JiraSettingsRequest,
     current_user_id: str = Depends(get_current_user),
-    settings_service: SettingsService = Depends(get_settings_service)
+    settings_service: SettingsService = Depends(get_settings_service),
+    project_board_service: ProjectBoardService = Depends(get_project_board_service),
 ):
     """
     Create Jira settings for authenticated user.
-    
+    Clears user's project/board selection (jira_project_board) as it is tied to the new connection.
+
     - **jira_type**: Type of Jira instance ("server" or "cloud")
     - **jira_url**: URL of Jira instance
     - **email**: Email for cloud type (required for cloud)
@@ -93,9 +97,8 @@ async def create_settings(
             token=request.token,
             password=request.password
         )
-        
+        await project_board_service.delete_project_board(current_user_id)
         return JiraSettingsResponse.from_db_model(settings)
-    
     except ValueError as e:
         status_code = status.HTTP_404_NOT_FOUND if str(e) == "Settings not found for user" else status.HTTP_400_BAD_REQUEST
         raise HTTPException(
@@ -108,11 +111,13 @@ async def create_settings(
 async def update_settings(
     request: JiraSettingsRequest,
     current_user_id: str = Depends(get_current_user),
-    settings_service: SettingsService = Depends(get_settings_service)
+    settings_service: SettingsService = Depends(get_settings_service),
+    project_board_service: ProjectBoardService = Depends(get_project_board_service),
 ):
     """
     Update Jira settings for authenticated user.
-    
+    Clears user's project/board selection (jira_project_board) as it is tied to the previous connection.
+
     - **jira_type**: Type of Jira instance ("server" or "cloud")
     - **jira_url**: URL of Jira instance
     - **email**: Email for cloud type (required for cloud)
@@ -130,9 +135,8 @@ async def update_settings(
             token=request.token,
             password=request.password
         )
-        
+        await project_board_service.delete_project_board(current_user_id)
         return JiraSettingsResponse.from_db_model(settings)
-    
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

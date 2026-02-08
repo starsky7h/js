@@ -3,7 +3,7 @@
  *
  * User interface for registration.
  * Form for email and password with error handling.
- * Uses AuthContext.register and redirects to setup after success.
+ * Uses AuthContext.register and redirects to main app after success.
  *
  * Requirements: 2.1, 2.2, 2.4, 2.5
  */
@@ -21,7 +21,6 @@ import {
   CircularProgress,
 } from '@mui/material';
 import { useAuth } from '../contexts/AuthContext';
-import apiClient from '../services/apiClient';
 import { APP_ROUTES } from '../config/constants';
 import AppAlert from '../components/AppAlert';
 import { resolveError } from '../utils/errorResolver';
@@ -49,18 +48,7 @@ function RegisterPage() {
         navigate('/login', { replace: true });
         return;
       }
-
-      try {
-        const projectBoard = await apiClient.getProjectBoard();
-        if (projectBoard) {
-          navigate(APP_ROUTES.MAIN, { replace: true });
-          return;
-        }
-      } catch (err) {
-        // Fall through to setup
-      }
-
-      navigate(APP_ROUTES.SETUP, { replace: true });
+      navigate(APP_ROUTES.MAIN, { replace: true });
     } catch (err) {
       setError(err);
     } finally {

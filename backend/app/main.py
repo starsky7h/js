@@ -19,6 +19,7 @@ from app.core.exceptions import (
     generic_exception_handler
 )
 from app.routers import auth, settings as settings_router
+from app.routers import jira_proxy
 
 # Create FastAPI application
 app = FastAPI(
@@ -48,6 +49,7 @@ app.add_exception_handler(Exception, generic_exception_handler)
 # Include routers
 app.include_router(auth.router)
 app.include_router(settings_router.router)
+app.include_router(jira_proxy.router)
 
 
 @app.get("/")

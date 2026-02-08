@@ -19,6 +19,21 @@
   border-right: 1px solid rgba(0, 0, 0, 0.08);
 }
 
+.sidebar-footer {
+  margin-top: auto;
+  padding: 8px 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.sidebar-logout {
+  color: rgba(0, 0, 0, 0.6);
+}
+
+.sidebar-logout:hover {
+  background-color: rgba(0, 0, 0, 0.04);
+  color: rgba(0, 0, 0, 0.87);
+}
+
 .sidebar-header {
   display: flex;
   align-items: center;

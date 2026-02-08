@@ -29,6 +29,9 @@ aiosqlite==0.19.0
 # Utilities
 python-dotenv==1.0.0
 
+# HTTP client for Jira integration
+httpx[http2]==0.27.2
+
 # Build dependencies (for WSL/Linux)
 # If installation fails, install these system packages first:
 # sudo apt-get update

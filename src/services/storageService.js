@@ -88,6 +88,23 @@ export const storageService = {
     }
   },
 
+  // Clear last selected board (e.g. when Jira settings are changed)
+  clearLastBoard() {
+    try {
+      localStorage.removeItem(STORAGE_KEYS.LAST_BOARD);
+      return true;
+    } catch (error) {
+      console.error('Failed to clear last board:', error);
+      return false;
+    }
+  },
+
+  // Clear project/board selections only (when Jira connection changed; backend jira_project_board is cleared separately)
+  clearProjectBoardSelections() {
+    this.removeJiraConfig();
+    this.clearLastBoard();
+  },
+
   // Save user preferences
   saveUserPreferences(preferences) {
     try {
