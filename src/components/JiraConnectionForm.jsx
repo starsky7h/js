@@ -21,6 +21,7 @@ import {
 } from '@mui/material';
 import { Cloud, Storage } from '@mui/icons-material';
 import { fetchBoards } from '../services/jiraAPI';
+import apiClient from '../services/apiClient';
 import { storageService } from '../services/storageService';
 import AppAlert from './AppAlert';
 import { resolveError } from '../utils/errorResolver';
@@ -73,8 +74,8 @@ const JiraConnectionForm = function JiraConnectionForm({ onConnectionSuccess, on
     setError('');
     
     try {
-      // Test connection with current form data
-      await fetchBoards(formData.baseUrl, formData);
+      // Test connection with current form data via backend proxy
+      await apiClient.testJiraConnection(formData);
       
       setTesting(false);
       return true;
